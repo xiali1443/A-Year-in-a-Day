@@ -57,3 +57,26 @@ across hours, dark native import dialog, 23→00 wrap, separate 07:00/22:00 post
 PNG exports (1080×1440, sampled light/dark material pixels), no horizontal overflow,
 page errors or HTTP failures. No physical Windows device was accessed for v1.1;
 these checks are cloud-browser checks of the responsive web application.
+
+### Performance checkpoint (v1.1 candidate review)
+
+Independent 1440×960, three-second synthetic range-scrub comparator found
+v1.0 **59.67 FPS / p95 16.8 ms**, initial v1.1 **19.89 FPS / p95 149.9 ms**.
+Controlled CSS overrides isolated the expensive full-viewport CSS gradient
+raster, not the palette guard: removing grain alone 21.20 FPS; fixing the
+gradient colors 55.39 FPS; both diagnostic overrides 60.00 FPS. Those flat
+diagnostic overrides were **not** shipped.
+
+The shell and sheet now draw the precise, contrast-guarded gradient endpoints
+to a bounded 256px material-only canvas (matching CSS 135-degree geometry and
+the original farthest-corner radial shapes, with compositor scaling).
+Nothing is flattened or rounded to palette anchors; actual foreground colors,
+theme hours, chart, postcard geometry and original grain remain intact.
+This reduces gradient computation from millions of viewport pixels to at most
+65,536 material pixels per surface, and the grain is isolated in its own
+compositor layer. Solid matching fallback backgrounds prevent blank surfaces
+before a canvas is available. Canvas layers are decorative and paint-only.
+
+Same production browser comparator after the fix: desktop **58.01 FPS /
+p95 16.8 ms**, mobile **56.35 FPS / p95 16.8 ms**; independent QA retests the
+actual rendered colors and regressions before release.

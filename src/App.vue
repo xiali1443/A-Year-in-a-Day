@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import WindowScene from './scene/WindowScene.vue'
+import MaterialBackdrop from './frontend/MaterialBackdrop.vue'
 import { useSceneAudio } from './scene/useSceneAudio'
 import {
   makeDemoData, analyseListens, parseListeningFile, parsePlaylistLink, parsePlaylistFile, analysePlaylist,
@@ -277,6 +278,7 @@ onBeforeUnmount(()=>{clearPostcard();motionQuery?.removeEventListener('change',m
 
 <template>
   <div class="experience" :class="{ 'motion-reduced':reducedMotion, 'intro':chapter===0 }" :style="{...themeVariables,'--active-hour':sceneHour}" data-testid="experience" :data-chapter="chapter">
+    <MaterialBackdrop variant="shell" :colors="[themeVariables['--theme-bg'],themeVariables['--theme-glow'],themeVariables['--theme-edge']]" />
     <header class="masthead">
       <a href="#" class="wordmark" @click.prevent="go(0)" aria-label="一年，听成一天，返回开场">
         <span class="brand-glyph" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
@@ -311,6 +313,7 @@ onBeforeUnmount(()=>{clearPostcard();motionQuery?.removeEventListener('change',m
       </div>
 
       <section ref="paper" class="paper" aria-label="音乐报告">
+        <MaterialBackdrop variant="paper" :colors="[themeVariables['--day-paper'],themeVariables['--theme-paper-glow']]" />
         <div class="paper-top">
           <span class="eyebrow">CHAPTER {{ chapters[chapter].roman }} <i></i> {{ chapters[chapter].english }}</span>
           <span class="source-badge" data-testid="source-badge" :class="mode"> <i></i>{{ modeLabel }}</span>
