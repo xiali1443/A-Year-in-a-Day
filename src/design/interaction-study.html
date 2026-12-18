@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>一年，听成一天 · 时间交互视觉研究（非产品页）</title>
+<link rel="stylesheet" href="tokens.css">
+<style>
+*{box-sizing:border-box}body{margin:0;color:var(--ink);background:var(--paper);font:16px/1.65 var(--sans)}
+.study{min-height:100svh;display:grid;grid-template-columns:minmax(0,1.18fr) minmax(0,1fr)}
+.art{position:relative;min-height:100svh;isolation:isolate;overflow:hidden;background:#251a18}
+.art img{position:absolute;width:100%;height:100%;object-fit:cover;object-position:50% 47%;z-index:-2}
+.art:after{content:'';position:absolute;inset:0;background:linear-gradient(180deg,rgba(14,13,17,.52),transparent 24%,transparent 75%,rgba(17,14,16,.72));z-index:-1}
+.art-info{position:absolute;left:var(--day-edge);right:var(--day-edge);top:32px;display:flex;justify-content:space-between;gap:16px;color:var(--day-white);align-items:center;font-size:12px;letter-spacing:.1em;text-shadow:0 1px 7px #201818}
+.art-caption{position:absolute;bottom:35px;left:var(--day-edge);right:var(--day-edge);color:var(--day-white);display:flex;justify-content:space-between;align-items:end;gap:12px}
+.art-caption h1{margin:0;font:600 clamp(25px,4vw,48px)/1.25 var(--serif);letter-spacing:.03em}.art-caption span{font-size:11px;letter-spacing:.15em}
+.paper{min-width:0;padding:clamp(24px,4vw,68px);display:flex;align-items:center}.folio{max-width:510px;margin-inline:auto;width:100%}
+.bookhead{display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid var(--line);padding-bottom:19px}
+.bookhead span{font-size:12px;letter-spacing:.12em;color:var(--muted)}
+.bookhead .num{font:16px var(--day-font-numeric);color:var(--accent)}
+.kicker{margin-top:38px}.headline{margin:12px 0 0;font:600 clamp(28px,3vw,44px)/1.36 var(--serif);letter-spacing:.015em;max-width:450px}
+.body{font-size:15px;max-width:420px;color:var(--day-ink-secondary);margin:12px 0 23px}
+.hour{margin-top:21px;color:var(--accent);font:400 clamp(55px,6vw,93px)/1 var(--day-font-numeric);font-variant-numeric:tabular-nums;letter-spacing:-.035em}.hour small{font:13px var(--sans);letter-spacing:.08em;color:var(--muted);margin-left:8px}
+.track-row{display:flex;align-items:baseline;gap:10px;margin:9px 0 28px}.track-row strong{font:600 17px var(--serif);color:var(--ink)}.track-row span{font-size:12px;color:var(--muted)}
+.timeline{display:grid;grid-template-columns:repeat(24,minmax(2px,1fr));gap:5px;height:105px;align-items:end;padding:8px 0 0;border-bottom:1px solid var(--line-strong,var(--day-line-strong))}
+.bar{border-radius:1px 1px 0 0;width:100%;background:#d7cab9;cursor:pointer;position:relative;height:calc(var(--val) * 1%);min-height:5px;min-width:2px;border:0;padding:0}
+.bar[data-active="true"]{background:var(--accent)}.bar:focus-visible{outline:2px solid var(--day-focus);outline-offset:3px}
+.anchors{display:flex;justify-content:space-between;font:12px var(--day-font-numeric);color:var(--muted);margin:7px 0 12px}
+input[type="range"]{appearance:none;width:100%;height:44px;background:transparent;cursor:ew-resize;margin:0;touch-action:pan-y}
+input[type="range"]::-webkit-slider-runnable-track{height:2px;background:var(--day-line-strong)}
+input[type="range"]::-webkit-slider-thumb{appearance:none;background:var(--accent);width:17px;height:17px;border:3px solid var(--paper-bright,var(--day-paper-bright));border-radius:50%;margin-top:-7.5px;box-shadow:0 0 0 1px var(--accent)}
+input[type="range"]::-moz-range-track{height:2px;background:var(--day-line-strong)}input[type="range"]::-moz-range-thumb{background:var(--accent);width:15px;height:15px;border:2px solid var(--day-paper-bright);border-radius:50%}
+input[type="range"]:focus-visible{outline:2px solid var(--day-focus);outline-offset:2px}
+.slider-note{font-size:12px;color:var(--muted);margin:3px 0 14px}
+.hour-actions{display:grid;grid-template-columns:1fr 1fr;gap:10px}.hour-actions button{font-size:13px}
+.chosen{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:28px;padding-top:21px;border-top:1px solid var(--line)}
+.chosen p{font-size:12px;color:var(--muted);margin:0}.chosen b{color:var(--ink);font-weight:600}.source{font-size:11px;color:var(--muted);margin-top:16px;line-height:1.5}
+.dial{display:none;position:relative;width:min(275px,100%);aspect-ratio:1;margin:7px auto 16px;border:1px solid var(--line);border-radius:50%;background:radial-gradient(circle,var(--day-paper-bright),var(--paper) 66%)}
+.dial-marker{position:absolute;left:50%;top:50%;border:0;background:var(--line-strong,var(--day-line-strong));width:2px;height:calc(8px + var(--val) * .22px);transform:translate(-50%,-50%) rotate(var(--rot)) translateY(-110px);transform-origin:center;cursor:pointer}.dial-marker[data-active="true"]{height:31px;background:var(--accent);width:5px}
+.dial .clocktext{position:absolute;font:12px var(--day-font-numeric);color:var(--muted)}.clocktext.n{top:35px;left:50%;transform:translateX(-50%)}.clocktext.s{bottom:30px;left:50%;transform:translateX(-50%)}.clocktext.w{left:27px;top:50%;transform:translateY(-50%)}.clocktext.e{right:27px;top:50%;transform:translateY(-50%)}
+.dial-center{display:grid;place-items:center;position:absolute;inset:75px;font:37px var(--day-font-numeric);color:var(--accent)}
+body.dial-mode .timeline,body.dial-mode .anchors{display:none}
+body.dial-mode .dial{display:block}
+@media(max-width:800px){.study{display:block}.art{min-height:0;height:clamp(300px,51svh,520px)}.art img{object-position:50% 46%}.art-info{top:18px;left:22px;right:22px;font-size:10px}.art-caption{bottom:23px;left:22px;right:22px}.art-caption h1{font-size:25px}.paper{padding:28px var(--day-edge) 35px}.bookhead{padding-bottom:12px}.kicker{margin-top:20px}.headline{font-size:30px}.body{font-size:14px;margin-bottom:9px}.hour{margin-top:12px;font-size:60px}.track-row{margin:8px 0 20px}.timeline{height:72px;gap:4px}.chosen{margin-top:20px;padding-top:17px}}
+@media(max-width:350px){.art{height:300px}.headline{font-size:27px}.hour small{display:block;margin:7px 0}.dial{width:240px}.dial-marker{transform:translate(-50%,-50%) rotate(var(--rot)) translateY(-96px)}.dial-center{inset:67px;font-size:32px}.timeline{gap:3px}.chosen{align-items:start;flex-direction:column}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
+</style>
+</head>
+<body>
+<main class="study">
+  <figure class="art" style="margin:0" aria-label="18点黄昏窗景概念图，概念状态不包含实时灯光联动">
+    <img src="../../public/art/concept-sunset.png" alt="暖色黄昏，一扇窗外是南方城市江面和桥，木桌上有水和耳机">
+    <div class="art-info"><span>A YEAR IN A DAY</span><span>视觉研究 · 18:00</span></div>
+    <figcaption class="art-caption"><h1>一年，听成一天。</h1><span>THE SAME WINDOW<br>IN ANOTHER HOUR</span></figcaption>
+  </figure>
+  <article class="paper">
+    <div class="folio">
+      <header class="bookhead"><span>CHAPTER 04 / 拨动时间</span><span class="num">04 — 07</span></header>
+      <div class="day-eyebrow kicker">时间不必等着你</div>
+      <h2 class="headline">这一年，窗外有<br>很多次黄昏。</h2>
+      <p class="body">拨动一天的刻度，重听每个钟点。此处是布局与时间控件研究，数据为示意，窗景固定。</p>
+      <div class="hour" id="hour-display">18:00 <small>当前浏览时刻</small></div>
+      <div class="track-row"><strong>窗边的片刻</strong><span>示例文案 · 非真实音乐数据</span></div>
+      <section id="timeline" class="timeline" aria-label="24小时示意柱状图"></section>
+      <div class="anchors" aria-hidden="true"><span>00</span><span>06</span><span>12</span><span>18</span><span>23</span></div>
+      <div class="dial" id="dial" aria-label="圆形时间刻度示意"><span class="clocktext n">00</span><span class="clocktext e">06</span><span class="clocktext s">12</span><span class="clocktext w">18</span><div class="dial-center" id="dial-hour">18:00</div></div>
+      <label class="day-sr-only" for="hour-slider">选择浏览时刻（0 到 23 点）</label>
+      <input type="range" id="hour-slider" min="0" max="23" value="18" step="1">
+      <p class="slider-note" id="slider-note">左右拖动｜每小时吸附｜上一时 / 下一时跨午夜循环</p>
+      <div class="hour-actions"><button type="button" class="day-button day-button--quiet" id="prev">← 上一小时</button><button type="button" class="day-button day-button--quiet" id="next">下一小时 →</button></div>
+      <div class="chosen"><p><b>布局研究 A</b> · 横向时间尺<br>24 个时刻及其权重一目了然</p><a class="day-button day-button--quiet" id="switch" href="?variant=dial">查看研究 B</a></div>
+      <div class="source">概念原型，仅用于比较布局与控件。原始数据和正式交互动效请见最终产品。</div>
+    </div>
+  </article>
+</main>
+<script>
+const values=[22,12,10,5,8,15,28,43,30,21,18,33,47,54,47,33,49,62,95,75,51,85,66,46]
+const clock=(hour)=>String(hour).padStart(2,'0')+':00'
+let hour=18
+const fmt = document.getElementById('hour-display'), dialHour = document.getElementById('dial-hour'),slider=document.getElementById('hour-slider')
+const bars=[],markers=[]
+for (let i=0;i<24;i++){
+ let bar=document.createElement('button');bar.className='bar';bar.style.setProperty('--val',values[i]);bar.title=clock(i);bar.setAttribute('aria-label',clock(i));bar.addEventListener('click',()=>select(i));document.getElementById('timeline').appendChild(bar);bars.push(bar);
+ let marker=document.createElement('div');marker.className='dial-marker';marker.style.setProperty('--val',values[i]);marker.style.setProperty('--rot',(i*15)+'deg');marker.dataset.hour=i;marker.addEventListener('click',()=>select(i));document.getElementById('dial').appendChild(marker);markers.push(marker)
+}
+function select(i){hour=(i+24)%24;fmt.innerHTML=clock(hour)+' <small>当前浏览时刻</small>';dialHour.textContent=clock(hour);slider.value=hour;slider.setAttribute('aria-valuetext',clock(hour));bars.forEach((b,j)=>{b.dataset.active=String(j===hour);b.setAttribute('aria-pressed',String(j===hour));});markers.forEach((b,j)=>b.dataset.active=String(j===hour));}
+slider.addEventListener('input',()=>select(Number(slider.value)));document.getElementById('prev').addEventListener('click',()=>select(hour-1));document.getElementById('next').addEventListener('click',()=>select(hour+1))
+if(new URLSearchParams(location.search).get('variant')==='dial'){document.body.classList.add('dial-mode');document.querySelector('.chosen p').innerHTML='<b>布局研究 B</b> · 圆形时间盘<br>隐喻一天，但比较柱值不如横轴直接';const s=document.getElementById('switch');s.href='?variant=linear';s.textContent='查看研究 A'}
+select(hour)
+</script>
+</body>
+</html>

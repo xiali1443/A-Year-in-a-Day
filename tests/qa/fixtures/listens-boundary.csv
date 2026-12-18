@@ -1,0 +1,10 @@
+event_id,track_id,title,artist,started_at,played_seconds
+qa-01,track-A,"同名, ""晨雾""",小桥,2024-12-31T15:59:30Z,90
+qa-02,track-B,"同名, ""晨雾""",夜行,2025-12-31T15:59:30Z,90
+qa-03,track-A,"同名, ""晨雾""",小桥,2025-01-31T15:59:30Z,90
+qa-04,track-C,南岸,小桥,2025-06-05T15:20:00Z,60
+qa-excluded,track-D,不属于本年,外部测试,2023-06-05T20:20:00Z,120
+qa-03,track-A,"同名, ""晨雾""",小桥,2025-01-31T15:59:30Z,90
+qa-bad-date,track-C,南岸,小桥,not a date,15
+qa-bad-duration,track-C,南岸,小桥,2025-06-05T15:20:00Z,-90
+qa-bad-id,,不允许没有ID,虚构,2025-06-05T15:20:00Z,15

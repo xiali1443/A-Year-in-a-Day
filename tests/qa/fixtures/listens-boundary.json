@@ -1,0 +1,74 @@
+[
+  {
+    "event_id": "qa-01",
+    "track_id": "track-A",
+    "title": "同名, \"晨雾\"",
+    "artist": "小桥",
+    "started_at": "2024-12-31T15:59:30Z",
+    "played_seconds": 90
+  },
+  {
+    "event_id": "qa-02",
+    "track_id": "track-B",
+    "title": "同名, \"晨雾\"",
+    "artist": "夜行",
+    "started_at": "2025-12-31T15:59:30Z",
+    "played_seconds": 90
+  },
+  {
+    "event_id": "qa-03",
+    "track_id": "track-A",
+    "title": "同名, \"晨雾\"",
+    "artist": "小桥",
+    "started_at": "2025-01-31T15:59:30Z",
+    "played_seconds": 90
+  },
+  {
+    "event_id": "qa-04",
+    "track_id": "track-C",
+    "title": "南岸",
+    "artist": "小桥",
+    "started_at": "2025-06-05T15:20:00Z",
+    "played_seconds": 60
+  },
+  {
+    "event_id": "qa-excluded",
+    "track_id": "track-D",
+    "title": "不属于本年",
+    "artist": "外部测试",
+    "started_at": "2023-06-05T20:20:00Z",
+    "played_seconds": 120
+  },
+  {
+    "event_id": "qa-03",
+    "track_id": "track-A",
+    "title": "同名, \"晨雾\"",
+    "artist": "小桥",
+    "started_at": "2025-01-31T15:59:30Z",
+    "played_seconds": 90
+  },
+  {
+    "event_id": "qa-bad-date",
+    "track_id": "track-C",
+    "title": "南岸",
+    "artist": "小桥",
+    "started_at": "not a date",
+    "played_seconds": 15
+  },
+  {
+    "event_id": "qa-bad-duration",
+    "track_id": "track-C",
+    "title": "南岸",
+    "artist": "小桥",
+    "started_at": "2025-06-05T15:20:00Z",
+    "played_seconds": -90
+  },
+  {
+    "event_id": "qa-bad-id",
+    "track_id": "",
+    "title": "不允许没有ID",
+    "artist": "虚构",
+    "started_at": "2025-06-05T15:20:00Z",
+    "played_seconds": 15
+  }
+]

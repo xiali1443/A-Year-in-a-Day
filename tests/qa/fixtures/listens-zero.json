@@ -1,0 +1,10 @@
+[
+  {
+    "event_id": "qa-excluded",
+    "track_id": "track-D",
+    "title": "不属于本年",
+    "artist": "外部测试",
+    "started_at": "2023-06-05T20:20:00Z",
+    "played_seconds": 120
+  }
+]

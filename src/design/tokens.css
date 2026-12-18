@@ -1,0 +1,116 @@
+/* A Year in a Day — original editorial window system. No external fonts or requests. */
+:root {
+  color-scheme: light;
+  --day-paper: #f7f0e5;
+  --day-paper-soft: #efe5d6;
+  --day-paper-bright: #fffbf3;
+  --day-ink: #292724;
+  --day-ink-secondary: #514a43;
+  --day-muted: #6c6259;
+  --day-line: #d7cab9;
+  --day-line-strong: #ab9887;
+  --day-accent: #9a492e;
+  --day-accent-hover: #773a2a;
+  --day-accent-soft: #e9c7b4;
+  --day-accent-gold: #d9a065;
+  --day-accent-light: #f3d9b6;
+  --day-sage: #496359;
+  --day-dark: #191e23;
+  --day-dark-soft: #2c2523;
+  --day-white: #fffaf2;
+  --day-night: #253448;
+  --day-on-dark-muted: #ded2c4;
+  --day-focus: #2a676e;
+  --day-danger: #8c382e;
+  --day-font-body: "Noto Sans CJK SC", "PingFang SC", "Microsoft YaHei", "Hiragino Sans GB", system-ui, sans-serif;
+  --day-font-display: "Noto Serif CJK SC", "Songti SC", "STSong", "SimSun", "Source Han Serif SC", Georgia, serif;
+  --day-font-numeric: "Georgia", "Times New Roman", "Noto Serif CJK SC", serif;
+  --day-text-caption: clamp(11px, 2.9vw, 13px);
+  --day-text-small: clamp(13px, 3.4vw, 15px);
+  --day-text-body: clamp(15px, 3.9vw, 16px);
+  --day-text-lead: clamp(16px, 4.5vw, 19px);
+  --day-text-display: clamp(30px, 7.2vw, 52px);
+  --day-text-hero: clamp(42px, 9.6vw, 78px);
+  --day-text-stat: clamp(46px, 11vw, 84px);
+  --day-content-max: 520px;
+  --day-edge: clamp(20px, 5.8vw, 58px);
+  --day-space-2xs: 4px;
+  --day-space-xs: 8px;
+  --day-space-s: 12px;
+  --day-space-m: 18px;
+  --day-space-l: 26px;
+  --day-space-xl: 38px;
+  --day-space-2xl: 54px;
+  --day-radius: 3px;
+  --day-ease: cubic-bezier(.22,.61,.36,1);
+  --day-duration-fast: 160ms;
+  --day-duration: 320ms;
+  --day-duration-scene: 850ms;
+  --day-touch: 44px;
+  --day-scene-scrim: linear-gradient(180deg, rgba(15,13,21,.05) 28%, rgba(17,14,18,.48) 70%, rgba(19,15,18,.88) 100%);
+  --day-shadow: 0 12px 36px rgba(43, 33, 24, .13);
+  /* Interoperable short aliases requested by frontend. */
+  --ink: var(--day-ink);
+  --muted: var(--day-muted);
+  --paper: var(--day-paper);
+  --accent: var(--day-accent);
+  --line: var(--day-line);
+  --serif: var(--day-font-display);
+  --sans: var(--day-font-body);
+  --day-focus-ring: 0 0 0 3px var(--day-paper-bright), 0 0 0 6px var(--day-focus);
+}
+
+/* Opt-in design primitives. Layout/routing remains owned by the front-end. */
+.day-display {
+  font-family: var(--day-font-display);
+  font-weight: 600;
+  letter-spacing: .025em;
+  line-height: 1.36;
+  text-wrap: balance;
+}
+.day-numeric { font-family: var(--day-font-numeric); font-variant-numeric: lining-nums tabular-nums; letter-spacing: -.04em; }
+.day-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: .6em;
+  font-family: var(--day-font-body);
+  color: var(--day-muted);
+  font-size: var(--day-text-caption);
+  letter-spacing: .12em;
+  line-height: 1.5;
+  font-weight: 550;
+}
+.day-hairline { border: 0; border-top: 1px solid var(--day-line); width: 100%; margin-block: var(--day-space-l); }
+.day-button {
+  display: inline-flex;
+  min-height: var(--day-touch);
+  min-width: var(--day-touch);
+  justify-content: center;
+  align-items: center;
+  gap: .65em;
+  padding: .76em 1.18em;
+  color: var(--day-white);
+  background: var(--day-accent);
+  border: 1px solid var(--day-accent);
+  border-radius: var(--day-radius);
+  font: 600 var(--day-text-small)/1.5 var(--day-font-body);
+  letter-spacing: .055em;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background var(--day-duration-fast) var(--day-ease), border-color var(--day-duration-fast) var(--day-ease), color var(--day-duration-fast) var(--day-ease);
+}
+.day-button:hover:not([disabled]):not([aria-disabled="true"]) { background: var(--day-accent-hover); border-color: var(--day-accent-hover); }
+.day-button--quiet { color: var(--day-ink); background: transparent; border-color: var(--day-line-strong); }
+.day-button--quiet:hover:not([disabled]):not([aria-disabled="true"]) { background: var(--day-paper-soft); border-color: var(--day-ink-secondary); }
+.day-button:disabled, .day-button[aria-disabled="true"] { opacity: .5; cursor: default; }
+.day-button:focus-visible, .day-focus:focus-visible { outline: 2px solid var(--day-focus); outline-offset: 4px; }
+.day-provenance { color: var(--day-muted); font-size: var(--day-text-caption); line-height: 1.55; }
+.day-metric { font: 400 var(--day-text-stat)/1 var(--day-font-numeric); color: var(--day-ink); font-variant-numeric: tabular-nums; letter-spacing: -.035em; overflow-wrap: anywhere; }
+.day-sr-only { position:absolute; width:1px; height:1px; padding:0; margin:-1px; overflow:hidden; clip:rect(0,0,0,0); white-space:nowrap; border:0; }
+.day-paper { background: var(--day-paper); color: var(--day-ink); font-family: var(--day-font-body); }
+.day-data-note { color: var(--day-muted); font-size: var(--day-text-small); line-height: 1.62; }
+.day-data-note strong { color: var(--day-ink-secondary); font-weight: 600; }
+@media (prefers-reduced-motion: reduce) {
+  :root { --day-duration-fast: 0ms; --day-duration: 0ms; --day-duration-scene: 0ms; }
+  .day-button { transition: none; }
+}
