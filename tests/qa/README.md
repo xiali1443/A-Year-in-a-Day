@@ -13,3 +13,10 @@ python -m playwright install chromium
 python tests/qa/browser_qa.py --dist dist --output ../qa-music-evidence
 ```
 Set `CHROMIUM_PATH` to an installed compatible executable if the Playwright-managed browser is unavailable. Runner creates isolated loopback static server and blocks all nonlocal requests. Optional `--only demo-390,listen-json` etc and `--widths 320,375,390,430,1440`. To verify relative assets at a nested static mount, use `--only intro-smoke --mount portfolio/music`. Results JSON, screenshots and real postcard downloads are in output folder; don't include real user data. Non-zero exit means independent assertion/network/page/overflow failure. The summary needs visual screenshot inspection as well; viewports are Chromium emulation, not physical devices. Synthetic CDP touch, visibility event, rAF and analyzer probes are explicitly measurement work, not performance or accessibility certification. See `docs/qa-plan.md` and milestone QA reports.
+
+## v1.1 hour-linked material acceptance
+```sh
+npm test -- tests/qa/independent-theme.test.ts
+CHROMIUM_PATH=/path/to/chromium python tests/qa/theme_browser_qa.py --dist dist --output ../qa-theme
+```
+Independent numerical oracle checks four hue/light-dark anchors, 240 tenth-hour contrast samples and 2400 centi-hour base surface pairs. Actual-browser runner tests desktop, 390px and 320px, 240 fractional updates, rendered material colors/contrast, focus and dark import dialog/error/partial states, geometry, noon/dawn/dusk/night postcard downloads, wrapping and reduced motion. Optional `--only theme-desktop,theme-390,theme-320,postcard-themes,dark-data-theme` or `--only perf-desktop,perf-mobile`. The latter are synthetic requestAnimationFrame callback-rate probes, not GPU presentation FPS or physical-device certification.
