@@ -19,3 +19,41 @@ The listening statistics, timeline and postcard separate calculated listening ho
 
 ## Selector contract for QA
 `chapter` (data-step 0..6), `start-demo`, `open-import`, `import-dialog`, `mode-listening`, `mode-playlist`, `import-year`, `import-timezone`, `import-file`, `import-text`, `playlist-link`, `expected-count`, `accept-incomplete`, `confirm-import`, `import-preview`, `source-badge`, `total-duration`, `days`, `track-count`, `artist-count`, `playlist-track-count`, `playlist-coverage`, `peak-hour`, `current-hour`, `timeline-range`, `prev-hour`, `next-hour`, `hour-N`, `memory-range`, `memory-note`, `memory-count`, `memory-hour`, `generate-postcard`, `save-postcard`, `postcard-image`, `sound-toggle`, `motion-toggle`, `nav-next`, `nav-prev`.
+
+## v1.1 — clock-linked material system
+
+The app now uses one active **displayed scene hour**, `sceneHour`, for both the existing
+window scene and the complete material palette. `src/frontend/theme.ts` uses the
+scene's shared smoothstep blend (not a second timer or nearest-hour class). The
+four authored anchor palettes are the approved 07:00 mist blue/cream,
+12:00 jade/white, 18:00 apricot/terracotta, and 22:00 indigo/gold mockups.
+The shell gradient, paper gradient, typography, data chart, focus, inputs, navigation,
+modal, shadows and disc label follow the same hour. No dimensions or positioning
+depend on the theme. Scene art and its fixed image-local caption scrim are not
+recolored. Input and modal `color-scheme` follow their actual material polarity.
+
+At the night/day inversion, continuous simultaneous foreground/background
+interpolation would necessarily violate readable contrast. The colors of the
+base materials interpolate with the scene; a contrast guard chooses the accessible
+ink polarity and minimally corrects outlying gradient endpoints and ink/accent
+roles when necessary. The polarity flips atomically (no intermediate CSS tween).
+Chart and interactive boundary colors maintain at least 3:1, normal text and
+primary button labels at least 4.5:1 against their material endpoints.
+The reduced-motion setting retains the instantaneous accessible theme while
+suppressing the existing scene/transition animation.
+
+Postcard generation still draws the 1080×1440 scene composition and existing
+content geometry into a real canvas. The canvas material and text palette is
+resolved from its own `PostcardContent.hour`, supplied from the **selected memory
+hour**; it never uses a stale browse hour, peak or arbitrary CSS state.
+All theme logic is local and deterministic; no new dependency, remote API or
+accounting/data changes.
+
+Validation: `tests/frontend/theme.test.ts` checks the four anchor materials,
+fractional and 24-hour wrap, and AA text/3:1 focus-and-component contrasts over
+2,400 centi-hour samples. Actual Chromium production build at 1440×900,
+390×844 and 320×568 verified the four authored colors, identical frame geometry
+across hours, dark native import dialog, 23→00 wrap, separate 07:00/22:00 postcard
+PNG exports (1080×1440, sampled light/dark material pixels), no horizontal overflow,
+page errors or HTTP failures. No physical Windows device was accessed for v1.1;
+these checks are cloud-browser checks of the responsive web application.

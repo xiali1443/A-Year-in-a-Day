@@ -9,6 +9,7 @@ import {
 } from './data'
 import { barRatio, formatDuration, graphemes, hourLabel, limitGraphemes, normaliseHour, periodLabel, saveBlob, timeUnit, timezoneLabel } from './frontend/experience'
 import { renderPostcard } from './frontend/postcard'
+import { themeStyle } from './frontend/theme'
 
 type Mode='demo'|'listening'|'playlist'
 const YEAR=2026
@@ -35,6 +36,7 @@ const viewHour=ref(18), memoryHour=ref(18), memoryTrackId=ref(''), memoryNote=re
 const hourIndex=computed(()=>normaliseHour(viewHour.value))
 const memoryIndex=computed(()=>normaliseHour(memoryHour.value))
 const sceneHour=computed(()=>chapter.value>=5?memoryHour.value:chapter.value===0?18:viewHour.value)
+const themeVariables=computed(()=>themeStyle(sceneHour.value))
 const reducedMotion=ref(typeof window!=='undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches)
 const audio=useSceneAudio(sceneHour)
 const soundBusy=ref(false)
@@ -274,7 +276,7 @@ onBeforeUnmount(()=>{clearPostcard();motionQuery?.removeEventListener('change',m
 </script>
 
 <template>
-  <div class="experience" :class="{ 'motion-reduced':reducedMotion, 'intro':chapter===0 }" :style="{'--active-hour':sceneHour}" data-testid="experience" :data-chapter="chapter">
+  <div class="experience" :class="{ 'motion-reduced':reducedMotion, 'intro':chapter===0 }" :style="{...themeVariables,'--active-hour':sceneHour}" data-testid="experience" :data-chapter="chapter">
     <header class="masthead">
       <a href="#" class="wordmark" @click.prevent="go(0)" aria-label="一年，听成一天，返回开场">
         <span class="brand-glyph" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
