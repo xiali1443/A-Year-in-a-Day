@@ -1,0 +1,5 @@
+# Independent QA checkpoint — curtain asset regression
+
+The newer integrated candidate fixed entry: the 48px-high “推开这扇窗” action is visible within the opening mobile viewport, and the annual copy no longer assumes 365 days. However, the first production build of the improved curtain contained a relative CSS URL bug. Actual frozen build `index-DzvtO8KT.js` + `index-QRPwv-Ud.css` requested `/assets/art/window-curtain.webp` (404) instead of `/art/window-curtain.webp`, producing a flat orange panel. The screenshot and 404 logs are in the independent artifact `qa-music-final` (pre-fix). All twelve original browser scenarios completed their functional assertions, but all twelve failed the no-local-4xx gate. This candidate was NOT approved for 1.0.
+
+Response: scene owner resolved the asset URL relative to the document base (rather than stylesheet base). This retains relative-base deployment support; independent final verification explicitly includes a nested local project mount at `/portfolio/music/`. Tests also use fictional playlist IDs only. The next immutable production artifact is a separate QA candidate, and must pass the full regression again.

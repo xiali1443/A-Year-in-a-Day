@@ -424,7 +424,7 @@ def main():
             records.append(run(browser,base,out,label,v,fn,audio,reduced))
         browser.close()
     (out/'browser-results.json').write_text(json.dumps(records,ensure_ascii=False,indent=2),encoding='utf8')
-    bad=[r["label"] for r in records if not r["completed"] or r["issues"] or r["pageerrors"] or r["external"] or r["badResponses"]]
+    bad=[r["label"] for r in records if not r["completed"] or r["issues"] or r["pageerrors"] or r["external"] or r["badResponses"] or r["consoleErrors"] or r["requestFailures"]]
     print("FAILURES:",bad)
     return int(bool(bad))
 

@@ -42,3 +42,13 @@ The initial-build measurements and original screenshots are in `src/design/revie
 This visual pass uses Chromium at the stated desktop/mobile CSS viewport sizes, not a physical phone or Windows installation. It supplements independent behavioral/data/accessibility checks; it does not claim physical device, native font-rendering, screen-reader, performance or every possible imported song title/note test. The browser’s fonts were those installed in the cloud environment. Latest app-agent changes after the captured artifact may need targeted recapture. These are private project artifacts, not a public deployment.
 
 **Visual conclusion:** Strong high-fidelity, recognizably same-place 2.5D execution, and a successful export design. The actual mobile first-action fix was verified; scene-opening curtain alignment and demo-vs-real wording are concrete remaining polish recommendations. Preserve the selected scene, typography and linear time interaction.
+
+## Final freeze / closure
+
+The last integrated fixes were independently rechecked on the packaged static build.
+
+- Demo timeline now actually reads **模拟数据时段** in all three tested viewports. Captured browser headings in `final-measurements.json`; final opening actions still pass.
+- Scene author replaced the metallic procedural shade with artwork of backlit warm linen, registered to the same source-image cover rectangle rather than the viewport. The first production build exposed a relative CSS asset-URL problem (solid fallback); correction resolves the asset against the document URL. Re-check of the corrected packaged build returned **HTTP 200** for `/art/window-curtain.webp` at 320, 390 and 1440, with no JS errors and all actual opening click transitions successful. The new `*-curtain-fixed.jpg` captures show a natural luminous fabric with no sky/river seams; `*-open-fixed.jpg` shows the resulting open artwork.
+- `curtain-fixed-measurements.json` is the browser evidence. Both earlier polish findings are closed; no remaining visual blocker.
+
+Design acceptance on these three Chromium viewports: **PASS**. This is still an independent rendered-visual judgment, not a claim of physical Windows or mobile device testing.
