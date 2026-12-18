@@ -2,14 +2,16 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import WindowScene from './scene/WindowScene.vue'
 import MaterialBackdrop from './frontend/MaterialBackdrop.vue'
+import DurationText from './frontend/DurationText.vue'
 import { useSceneAudio } from './scene/useSceneAudio'
 import {
   makeDemoData, analyseListens, parseListeningFile, parsePlaylistLink, parsePlaylistFile, analysePlaylist,
   LISTEN_CSV_TEMPLATE, LISTEN_JSON_TEMPLATE, PLAYLIST_CSV_TEMPLATE, PLAYLIST_JSON_TEMPLATE,
-  type ListeningEvent, type PlaylistTrack
+  type ListeningEvent, type PlaylistTrack, type TrackStat
 } from './data'
-import { barRatio, formatDuration, graphemes, hourLabel, limitGraphemes, normaliseHour, periodLabel, saveBlob, timeUnit, timezoneLabel } from './frontend/experience'
+import { barRatio, clampHour, findRecordMatches, formatDuration, graphemes, hourLabel, limitGraphemes, normaliseHour, periodLabel, saveBlob, timeUnit, timezoneLabel } from './frontend/experience'
 import { renderPostcard } from './frontend/postcard'
+import { dayIntro, memoryStory, openingStory, peakStory, selectedHourStory, songStory, topCollectionStory, yearStory } from './frontend/narrative'
 import { advanceMaterialElapsed, blendMaterial, CALM_THEME_DURATION_MS, materialAt, themeStyleFor } from './frontend/theme'
 
 type Mode='demo'|'listening'|'playlist'
@@ -34,9 +36,9 @@ const listenReport=computed(()=>analyseListens(events.value,reportYear.value,rep
 const playlistReport=computed(()=>analysePlaylist(collection.value,playlistExpected.value,playlistExpectedIds.value,playlistMetadataConflict.value))
 const allSongs=computed(()=>mode.value==='playlist'?playlistReport.value.tracks:listenReport.value.tracks)
 const viewHour=ref(18), memoryHour=ref(18), memoryTrackId=ref(''), memoryNote=ref('')
-const hourIndex=computed(()=>normaliseHour(viewHour.value))
-const memoryIndex=computed(()=>normaliseHour(memoryHour.value))
-const selectedHour=computed(()=>chapter.value>=5?memoryHour.value:chapter.value===0?18:viewHour.value)
+const hourIndex=computed(()=>clampHour(viewHour.value))
+const memoryIndex=computed(()=>clampHour(memoryHour.value))
+const selectedHour=computed(()=>chapter.value>=5?memoryIndex.value:chapter.value===0?18:hourIndex.value)
 const sceneHour=ref(selectedHour.value)
 const scrubbing=ref(false)
 const material=shallowRef(materialAt(sceneHour.value))
@@ -94,10 +96,11 @@ function beginScrub(event:PointerEvent,memory=false){
 function finishScrub(event?:PointerEvent){
   if(activePointer===null)return
   if(event&&event.pointerId!==activePointer)return
-  // Snap the native fractional slider once on release, without committing
-  // every crossed hour or accidentally replaying the change event.
-  if(scrubMemory)memoryHour.value=normaliseHour(memoryHour.value)
-  else viewHour.value=normaliseHour(viewHour.value)
+  // Range positions are bounded 0..23 for mouse, touch and keyboard.
+  // Only the explicit previous/next buttons cycle through midnight.
+  // Keep the large surfaces frozen until this single visual commit.
+  if(scrubMemory)memoryHour.value=clampHour(memoryHour.value)
+  else viewHour.value=clampHour(viewHour.value)
   activePointer=null;scrubbing.value=false
   commitVisual(selectedHour.value)
 }
@@ -113,7 +116,6 @@ const chapterTitle=computed(()=>mode.value==='playlist'?['推开这扇窗','收�
 const peakHours=computed(()=>listenReport.value.peakHours)
 const duration=timeUnit
 const annualTime=computed(()=>duration(listenReport.value.totalSeconds))
-const peakLabel=computed(()=>peakHours.value.map(hourLabel).join('、'))
 const assignment=ref<Record<number,string>>({})
 const selectedAssignment=ref(''), assignQuery=ref(''), memoryQuery=ref('')
 const filterSongOptions=(query:string,current:string)=>{
@@ -136,10 +138,40 @@ const trackIndex=ref(0)
 const recordTracks=computed(()=>allSongs.value)
 const featuredTrack=computed(()=>recordTracks.value[Math.min(trackIndex.value,Math.max(0,recordTracks.value.length-1))])
 const featuredListening=computed(()=>listenReport.value.tracks.find(t=>t.track_id===featuredTrack.value?.track_id))
+const openStory=computed(()=>openingStory(mode.value,reportYear.value))
+const annualStory=computed(()=>yearStory(mode.value,listenReport.value,playlistReport.value))
+const hourPeakStory=computed(()=>peakStory(mode.value,listenReport.value))
+const collectionPeakStory=computed(()=>topCollectionStory(playlistReport.value))
+const collectionTopTie=computed(()=>playlistReport.value.artists.filter(a=>a.count===playlistReport.value.artists[0]?.count).length>1)
+const timelineStory=computed(()=>dayIntro(mode.value))
+const liveHourStory=computed(()=>selectedHourStory(mode.value,listenReport.value,hourIndex.value))
+const recordStory=computed(()=>songStory(mode.value,featuredListening.value))
+const rememberedStory=computed(()=>memoryStory(mode.value,listenReport.value,memoryIndex.value))
+const recordSearch=ref(''), recordJumpNotice=ref('')
+const recordSearchInput=ref<HTMLInputElement|null>(null)
+const recordSearchResults=ref<HTMLElement|null>(null)
+const recordMatches=computed(()=>findRecordMatches<TrackStat|PlaylistTrack>(recordTracks.value,recordSearch.value))
+function jumpRecord(index:number){
+  if(!recordTracks.value[index])return
+  trackIndex.value=index
+  recordSearch.value=''
+  recordJumpNotice.value='已跳转到第 '+(index+1)+' 首。'
+  nextTick(()=>recordSearchInput.value?.focus({preventScroll:true}))
+}
+function recordSearchKey(event:KeyboardEvent){
+  if(event.isComposing)return
+  if(event.key==='Escape'){event.preventDefault();recordSearch.value='';recordJumpNotice.value='';return}
+  if(event.key==='ArrowDown'&&recordMatches.value.matches.length){
+    event.preventDefault();recordSearchResults.value?.querySelector('button')?.focus();return
+  }
+  if(event.key==='Enter'&&recordMatches.value.matches.length){
+    event.preventDefault();jumpRecord(recordMatches.value.matches[0].index)
+  }
+}
 const paper=ref<HTMLElement|null>(null)
 
 function resetSelections(){
-  viewHour.value=18;memoryHour.value=18;memoryTrackId.value='';memoryNote.value='';assignment.value={};selectedAssignment.value='';assignQuery.value='';memoryQuery.value='';trackIndex.value=0;clearPostcard()
+  viewHour.value=18;memoryHour.value=18;memoryTrackId.value='';memoryNote.value='';assignment.value={};selectedAssignment.value='';assignQuery.value='';memoryQuery.value='';trackIndex.value=0;recordSearch.value='';recordJumpNotice.value='';shareNotice.value='';showShareField.value=false;clearPostcard()
 }
 function go(index:number){
   finishScrub()
@@ -174,10 +206,10 @@ function rangeKey(event:KeyboardEvent,memory=false){
   finishScrub()
   const target=memory?memoryHour:viewHour
   const delta:Record<string,number>={ArrowLeft:-1,ArrowDown:-1,ArrowRight:1,ArrowUp:1,PageDown:-4,PageUp:4}
-  if(event.key in delta){event.preventDefault();target.value=normaliseHour(target.value+delta[event.key])}
+  if(event.key in delta){event.preventDefault();target.value=clampHour(target.value+delta[event.key])}
   else if(event.key==='Home'||event.key==='End'){event.preventDefault();target.value=event.key==='Home'?0:23}
 }
-function chooseHour(hour:number,memory=false){if(memory)memoryHour.value=normaliseHour(hour);else viewHour.value=normaliseHour(hour)}
+function chooseHour(hour:number,memory=false){if(memory)memoryHour.value=clampHour(hour);else viewHour.value=clampHour(hour)}
 function assignSong(){
   if(selectedAssignment.value && allSongs.value.some(s=>s.track_id===selectedAssignment.value)) assignment.value={...assignment.value,[hourIndex.value]:selectedAssignment.value}
 }
@@ -186,7 +218,7 @@ function clearAssigned(){
 }
 function moveRecord(delta:number){
   if(!recordTracks.value.length)return
-  trackIndex.value=(trackIndex.value+delta+recordTracks.value.length)%recordTracks.value.length
+  trackIndex.value=(trackIndex.value+delta+recordTracks.value.length)%recordTracks.value.length;recordJumpNotice.value=''
 }
 async function toggleAudio(){
   if(soundBusy.value)return
@@ -201,7 +233,7 @@ function onMemoryInput(event:Event){
   if(next!==el.value)el.value=next
   memoryNote.value=next
 }
-function onMemoryHourChange(){memoryHour.value=normaliseHour(memoryHour.value)}
+function onMemoryHourChange(){memoryHour.value=clampHour(memoryHour.value)}
 
 // Import only happens in the browser: no network connector or personal upload.
 const importDialog=ref<HTMLDialogElement|null>(null)
@@ -209,6 +241,8 @@ const importTab=ref<'listening'|'playlist'>('listening')
 const importRaw=ref(''), importFilename=ref(''), importYear=ref(YEAR), importOffset=ref(480)
 const playlistUrl=ref(''), expectedCount=ref<number|string>(''), acceptIncomplete=ref(false)
 const loadingFile=ref(false), importError=ref(''), previewStatus=ref<string>('')
+let fileReadSequence=0
+function cancelFileRead(){fileReadSequence++;loadingFile.value=false}
 const listenPreview=shallowRef<ReturnType<typeof parseListeningFile>|null>(null)
 const playlistPreview=shallowRef<ReturnType<typeof parsePlaylistFile>|null>(null)
 const parsedLink=computed(()=>parsePlaylistLink(playlistUrl.value.trim()))
@@ -232,26 +266,34 @@ const effectiveExpectedIds=computed(()=>metadataConflict.value?null:playlistPrev
 const previewPlaylistReport=computed(()=>playlistPreview.value?analysePlaylist(playlistPreview.value.records,effectiveExpected.value,effectiveExpectedIds.value,metadataConflict.value):null)
 const incomplete=computed(()=>previewPlaylistReport.value && previewPlaylistReport.value.completeness!=='complete')
 function openImport(tab: 'listening'|'playlist' = mode.value==='playlist'?'playlist':'listening'){
-  importTab.value=tab;importRaw.value='';importFilename.value='';importYear.value=reportYear.value;importOffset.value=reportOffset.value
+  cancelFileRead();importTab.value=tab;importRaw.value='';importFilename.value='';importYear.value=reportYear.value;importOffset.value=reportOffset.value
   playlistUrl.value='';expectedCount.value='';acceptIncomplete.value=false;importError.value='';previewStatus.value=''
   listenPreview.value=null;playlistPreview.value=null
   nextTick(()=>{if(importDialog.value&&!importDialog.value.open)importDialog.value.showModal()})
 }
-function closeImport(){if(importDialog.value?.open)importDialog.value.close()}
+function closeImport(){cancelFileRead();if(importDialog.value?.open)importDialog.value.close()}
 function setImportTab(tab:'listening'|'playlist'){
   if(importTab.value===tab)return
-  importTab.value=tab;importRaw.value='';importFilename.value='';previewStatus.value='';importError.value='';acceptIncomplete.value=false;listenPreview.value=null;playlistPreview.value=null
+  cancelFileRead();importTab.value=tab;importRaw.value='';importFilename.value='';previewStatus.value='';importError.value='';acceptIncomplete.value=false;listenPreview.value=null;playlistPreview.value=null
 }
 function invalidatePreview(){listenPreview.value=null;playlistPreview.value=null;importError.value='';previewStatus.value='';acceptIncomplete.value=false}
+function editRawImport(){cancelFileRead();importFilename.value='';invalidatePreview()}
 async function readFile(event:Event){
-  const file=(event.target as HTMLInputElement).files?.[0]
+  const input=event.target as HTMLInputElement
+  const file=input.files?.[0]
   if(!file)return
-  invalidatePreview();importRaw.value='';importFilename.value=file.name
+  input.value=''
+  cancelFileRead();invalidatePreview();importRaw.value='';importFilename.value=file.name
   if(file.size>20*1024*1024){importError.value='文件超过 20 MB，请拆分记录后再导入。';return}
+  const sequence=++fileReadSequence
   loadingFile.value=true
-  try{importRaw.value=await file.text();previewImport()}
-  catch{importError.value='无法读取文件，请确认文件格式或使用文本粘贴。'}
-  finally{loadingFile.value=false;(event.target as HTMLInputElement).value=''}
+  try{
+    const raw=await file.text()
+    if(sequence!==fileReadSequence)return
+    importRaw.value=raw;previewImport()
+  }
+  catch{if(sequence===fileReadSequence)importError.value='无法读取文件，请确认文件格式或使用文本粘贴。'}
+  finally{if(sequence===fileReadSequence)loadingFile.value=false}
 }
 function previewImport(){
   importError.value='';previewStatus.value=''
@@ -312,7 +354,7 @@ async function makePostcard(){
   clearPostcard()
   const seq=++postcardSequence;postcardBusy.value=true
   try{
-    const result=await renderPostcard({hour:memoryHour.value,title:memorySong.value?.title,artist:memorySong.value?.artist,note:memoryNote.value,mode:mode.value,year:mode.value==='playlist'?undefined:reportYear.value})
+    const result=await renderPostcard({hour:memoryHour.value,title:memorySong.value?.title,artist:memorySong.value?.artist,note:memoryNote.value.trim()?memoryNote.value:rememberedStory.value.cardLine,mode:mode.value,year:mode.value==='playlist'?undefined:reportYear.value})
     if(seq!==postcardSequence)return
     postcardBlob.value=result;postcardUrl.value=URL.createObjectURL(result)
   }catch(e){if(seq===postcardSequence)postcardError.value=e instanceof Error?e.message:'生成失败，请重试。'}
@@ -336,7 +378,7 @@ async function sharePage(){
     showShareField.value=true;shareNotice.value=localPreview.value?'当前是本机预览。可手动复制链接，部署后再分享。':'请手动复制以下链接。';await nextTick();shareInput.value?.select()
   }
 }
-watch([memoryHour,memoryTrackId,memoryNote,mode],()=>{if(postcardBlob.value||postcardBusy.value)clearPostcard()})
+watch([memoryHour,memoryTrackId,memoryNote,mode,()=>memorySong.value?.track_id,()=>rememberedStory.value.cardLine],()=>{if(postcardBlob.value||postcardBusy.value)clearPostcard()})
 watch(hourIndex,()=>{selectedAssignment.value=assignment.value[hourIndex.value]||''})
 watch(chapter,index=>{if(index===6&&!postcardUrl.value&&!postcardBusy.value)void makePostcard()})
 let motionQuery:MediaQueryList|null=null
@@ -404,8 +446,8 @@ onBeforeUnmount(()=>{
             <div v-if="chapter===0" class="intro-content">
               <p class="intro-date">{{ mode==='playlist'?'一份收藏，许多时刻':reportYear+' · 音乐记忆' }}</p>
               <h1>一年，<br><span>听成一天。</span></h1>
-              <p class="intro-sub">把你这一年的每个早晨，<br>放在同一扇窗前。</p>
-              <p class="intro-description">推开窗，让时间经过。<br>一首歌，一个钟点，都是你愿意留下的片段。</p>
+              <p class="intro-sub">{{ openStory.sub }}</p>
+              <p class="intro-description">{{ openStory.description }}</p>
               <div class="intro-actions">
                 <button type="button" class="primary-button" data-testid="start-demo" @click="start"><span>{{ mode==='demo'?'开始体验':'继续我的报告' }}</span><span class="arrow-icon">→</span></button>
                 <button type="button" class="text-button" data-testid="open-import" @click="openImport()">导入我的记录 <span>↗</span></button>
@@ -417,9 +459,9 @@ onBeforeUnmount(()=>{
             <div v-else-if="chapter===1" class="report-section">
               <h2>{{ chapterTitle }}</h2>
               <template v-if="mode!=='playlist'">
-                <p class="chapter-lede">{{ reportYear }} 年，在这些时间里，音乐经过你的世界。</p>
-                <div class="metric-hero" data-testid="total-duration"><strong>{{ annualTime.number }}</strong><span>{{ annualTime.unit }}</span></div>
-                <div class="metric-caption">年度有效播放时长 · {{ formatDuration(listenReport.totalSeconds) }}</div>
+                <p class="chapter-lede" data-testid="story-year">{{ annualStory }}</p>
+                <div class="metric-hero" :class="{'long-metric':annualTime.number.length>=6}" data-testid="total-duration"><strong>{{ annualTime.number }}</strong><span>{{ annualTime.unit }}</span></div>
+                <div class="metric-caption">年度有效播放时长 · <DurationText :seconds="listenReport.totalSeconds" /></div>
                 <div class="stat-strip">
                   <div><strong data-testid="days">{{ listenReport.days }}</strong><span>有音乐的日子</span></div>
                   <div><strong data-testid="track-count">{{ listenReport.trackCount }}</strong><span>首不同的歌</span></div>
@@ -437,8 +479,8 @@ onBeforeUnmount(()=>{
                 <p class="fineprint">{{ reportYear }} · {{ timezoneLabel(reportOffset) }} · 按实际秒数计算，跨年记录按边界裁剪。</p>
               </template>
               <template v-else>
-                <p class="chapter-lede">这些是你收藏下来的声音。收藏不等于听过的时间。</p>
-                <div class="metric-hero"><strong data-testid="playlist-track-count">{{ playlistReport.trackCount }}</strong><span>首收藏</span></div>
+                <p class="chapter-lede" data-testid="story-year">{{ annualStory }}</p>
+                <div class="metric-hero" :class="{'long-metric':String(playlistReport.trackCount).length>=6}"><strong data-testid="playlist-track-count">{{ playlistReport.trackCount }}</strong><span>首收藏</span></div>
                 <div class="metric-caption" data-testid="playlist-coverage">{{ coverageLabel }}</div>
                 <div class="stat-strip">
                   <div><strong>{{ playlistReport.artistCount }}</strong><span>位歌手</span></div>
@@ -446,7 +488,7 @@ onBeforeUnmount(()=>{
                   <div><strong>{{ playlistReport.knownDurationCount }}</strong><span>首有时长信息</span></div>
                 </div>
                 <div class="paper-note" v-if="playlistReport.catalogSeconds!==null">
-                  <span>已知歌曲的总曲长</span><b>{{ formatDuration(playlistReport.catalogSeconds) }}</b><small>这是曲目自身的长度，不是年度听歌时长。</small>
+                  <span>已知歌曲的总曲长</span><b><DurationText :seconds="playlistReport.catalogSeconds" /></b><small>这是曲目自身的长度，不是年度听歌时长。</small>
                 </div>
                 <div v-if="playlistReport.genres.length" class="tag-line"><span v-for="g in playlistReport.genres.slice(0,5)" :key="g.genre">{{ g.genre }} · {{ g.count }}</span></div>
                 <p class="fineprint">歌单 {{ playlistSourceId||'本地导入' }} · 分析范围仅为已导入曲目。不会推断实际播放日期、时段或次数。</p>
@@ -459,20 +501,18 @@ onBeforeUnmount(()=>{
                 <h2>总有一个钟点，<br>有更多音乐经过。</h2>
                 <template v-if="peakHours.length">
                   <div class="clock-highlight" data-testid="peak-hour">{{ hourLabel(peakHours[0]) }}<span>{{ periodLabel(peakHours[0]) }}</span></div>
-                  <p class="chapter-lede" v-if="peakHours.length>1">并列最多的时段：{{ peakLabel }}。窗外先停在第一个时刻。</p>
-                  <p class="chapter-lede" v-else>这一年，{{ hourLabel(peakHours[0]) }} 的你，给音乐留了最多的时间。</p>
-                  <div class="paper-note"><span>此钟点累计播放时长</span><b>{{ formatDuration(listenReport.hours[peakHours[0]]) }}</b></div>
+                  <p class="chapter-lede" data-testid="story-hour">{{ hourPeakStory }}</p>
+                  <div class="paper-note"><span>此钟点累计播放时长</span><b><DurationText :seconds="listenReport.hours[peakHours[0]]" /></b></div>
                   <div v-if="listenReport.hourTracks[peakHours[0]]?.length" class="representative">
                     <span class="mini-disc" aria-hidden="true"><i></i></span><div><small>此时段播放时长最多的歌曲</small><b>{{ listenReport.hourTracks[peakHours[0]][0].title }}</b><span>{{ listenReport.hourTracks[peakHours[0]][0].artist }}</span></div>
                   </div>
                 </template>
-                <template v-else><div class="clock-highlight">—<span>没有高峰时段</span></div><p class="chapter-lede">你的数据在所选年份没有有效播放时长。时间仍会向前走。</p></template>
+                <template v-else><div class="clock-highlight">—<span>没有高峰时段</span></div><p class="chapter-lede" data-testid="story-hour">{{ hourPeakStory }}</p></template>
               </template>
               <template v-else>
                 <h2>反复收藏的声音，<br>是你留下的线索。</h2>
-                <div class="clock-highlight artist-highlight">{{ playlistReport.artists[0]?.artist||'—' }}<span>收藏曲目数最多的歌手</span></div>
-                <p class="chapter-lede" v-if="playlistReport.artists.length">收藏了 {{ playlistReport.artists[0].count }} 首该歌手的歌曲。</p>
-                <p class="chapter-lede" v-else>歌单没有可用的歌手资料。</p>
+                <div class="clock-highlight artist-highlight">{{ playlistReport.artists[0]?.artist||'—' }}<span>{{ collectionTopTie?'并列收藏曲目数最多的歌手之一':'收藏曲目数最多的歌手' }}</span></div>
+                <p class="chapter-lede" data-testid="story-hour">{{ collectionPeakStory }}</p>
                 <div class="paper-note"><span>不推断听歌钟点</span><small>收藏链接本身并不提供播放时间。下一页，把喜欢的歌亲手放进属于你的一天。</small></div>
               </template>
             </div>
@@ -480,7 +520,7 @@ onBeforeUnmount(()=>{
             <!-- IV -->
             <div v-else-if="chapter===3" class="report-section timeline-section">
               <h2>{{ mode==='playlist'?'把喜欢的歌安放在一天':'用手指拨动时间' }}</h2>
-              <p class="chapter-lede">{{ mode==='playlist'?'钟点由你选择，收藏里的歌会等在这里。':'把一整年折叠成24小时。这扇窗，随着时间一起变化。' }}</p>
+              <p class="chapter-lede">{{ timelineStory }}</p>
               <div class="timeline-heading"><span class="current-time" data-testid="current-hour">{{ hourLabel(viewHour) }}</span><span>{{ periodLabel(viewHour) }}<small> / {{ mode==='playlist'?'我的收藏时刻':mode==='demo'?'模拟数据时段':'实际数据时段' }}</small></span></div>
               <div class="timeline">
                 <div class="hour-bars">
@@ -490,7 +530,7 @@ onBeforeUnmount(()=>{
                 </div>
                 <div class="timeline-ticks"><span>00</span><span>06</span><span>12</span><span>18</span><span>23</span></div>
                 <label class="range-label" for="time-range">拖动时间刻度 · 松手后换景</label>
-                <input id="time-range" v-model.number="viewHour" data-testid="timeline-range" class="time-range" type="range" min="0" max="23.99" step=".1" :aria-valuetext="hourLabel(viewHour)" @pointerdown="beginScrub($event)" @change="chooseHour(viewHour)" @pointerup="finishScrub($event)" @pointercancel="finishScrub($event)" @keydown="rangeKey($event)">
+                <input id="time-range" v-model.number="viewHour" data-testid="timeline-range" class="time-range" type="range" min="0" max="23" step="1" :aria-valuetext="hourLabel(viewHour)" @pointerdown="beginScrub($event)" @change="chooseHour(viewHour)" @pointerup="finishScrub($event)" @pointercancel="finishScrub($event)" @keydown="rangeKey($event)">
               </div>
               <div class="hour-controls">
                 <button type="button" data-testid="prev-hour" class="outline-button" @click="moveHour(-1)" aria-label="上一小时">← <span>上一小时</span></button>
@@ -498,8 +538,11 @@ onBeforeUnmount(()=>{
                 <button type="button" data-testid="next-hour" class="outline-button" @click="moveHour(1)" aria-label="下一小时"><span>下一小时</span> →</button>
               </div>
               <template v-if="mode!=='playlist'">
-                <div v-if="listenReport.hours[hourIndex]>0" class="hour-detail"><div><small>这一个钟点，累计听歌</small><b>{{ formatDuration(listenReport.hours[hourIndex]) }}</b></div><div v-if="currentHourSong"><small>代表歌曲</small><b>{{ currentHourSong.title }}</b><span>{{ currentHourSong.artist }}</span></div></div>
-                <div v-else class="paper-note">此时段没有播放记录。窗外的时间依然可以继续探索。</div>
+                <template v-if="listenReport.hours[hourIndex]>0">
+                  <div class="hour-detail"><div><small>这一个钟点，累计听歌</small><b><DurationText :seconds="listenReport.hours[hourIndex]" /></b></div><div v-if="currentHourSong"><small>代表歌曲</small><b>{{ currentHourSong.title }}</b><span>{{ currentHourSong.artist }}</span></div></div>
+                  <p class="fineprint hour-story" data-testid="story-selected-hour">{{ liveHourStory }}</p>
+                </template>
+                <div v-else class="paper-note" data-testid="story-selected-hour">{{ liveHourStory }}</div>
               </template>
               <template v-else>
                 <div class="assign-box">
@@ -513,19 +556,29 @@ onBeforeUnmount(()=>{
             <!-- V -->
             <div v-else-if="chapter===4" class="report-section songs-section">
               <h2>{{ mode==='playlist'?'收藏里的声音':'那些反复听过的歌' }}</h2>
-              <p class="chapter-lede">{{ mode==='playlist'?'翻一张唱片内页，听一听收藏与你之间的故事。':'唱片一页页翻过，每首歌都留下真实的时间。' }}</p>
+              <p class="chapter-lede" data-testid="story-song">{{ recordStory }}</p>
               <template v-if="featuredTrack">
                 <div class="record-spread">
                   <div class="vinyl" aria-hidden="true"><div class="vinyl-center"><small>TRACK</small><b>{{ String(trackIndex+1).padStart(2,'0') }}</b><i></i></div></div>
-                  <div class="track-copy"><p class="eyebrow">{{ mode==='playlist'?'COLLECTION':'PLAYED BY TIME' }}</p><h3 data-testid="featured-track">{{ featuredTrack.title }}</h3><p>{{ featuredTrack.artist }}</p><small v-if="mode!=='playlist'&&featuredListening">{{ formatDuration(featuredListening.seconds) }} · {{ featuredListening.plays }} 次有效播放</small></div>
+                  <div class="track-copy"><p class="eyebrow">{{ mode==='playlist'?'COLLECTION':'PLAYED BY TIME' }}</p><h3 data-testid="featured-track">{{ featuredTrack.title }}</h3><p>{{ featuredTrack.artist }}</p><small v-if="mode!=='playlist'&&featuredListening"><DurationText :seconds="featuredListening.seconds" /> · <span class="play-count">{{ featuredListening.plays }} 次有效播放</span></small></div>
                 </div>
                 <div class="record-navigation"><button type="button" class="outline-button" @click="moveRecord(-1)" aria-label="上一首">←</button><span>{{ trackIndex+1 }} / {{ recordTracks.length }}</span><button type="button" class="outline-button" @click="moveRecord(1)" aria-label="下一首">→</button></div>
-                <div v-if="mode!=='playlist'&&featuredListening" class="date-line"><span>初次出现 · {{ featuredListening.firstDate }}</span><span>最后出现 · {{ featuredListening.lastDate }}</span></div>
+                <div v-if="mode!=='playlist'&&featuredListening" class="date-line"><span>本年可计入最早日期 · {{ featuredListening.firstDate }}</span><span>本年可计入最晚日期 · {{ featuredListening.lastDate }}</span></div>
+                <div class="record-find">
+                  <label for="record-search">查找歌名或歌手</label>
+                  <input id="record-search" ref="recordSearchInput" v-model="recordSearch" data-testid="record-search" type="search" placeholder="输入关键词，快速跳转" aria-describedby="record-search-status" @input="recordJumpNotice=''" @keydown="recordSearchKey">
+                  <p id="record-search-status" class="fineprint record-find-status" role="status" data-testid="record-search-status">{{ recordSearch.trim()?(recordMatches.total?'找到 '+recordMatches.total+' 首'+(recordMatches.total>recordMatches.matches.length?'（显示前 '+recordMatches.matches.length+' 首，可继续筛选）':'')+'。回车跳到首个结果。':'没有匹配的歌曲，试试其他关键词。'):recordJumpNotice }}</p>
+                  <ul v-if="recordMatches.matches.length" ref="recordSearchResults" class="record-results" aria-label="匹配歌曲">
+                    <li v-for="match in recordMatches.matches" :key="match.song.track_id">
+                      <button type="button" data-testid="record-result" :data-track-id="match.song.track_id" :data-record-index="match.index" @click="jumpRecord(match.index)"><span class="record-result-position">{{ match.index+1 }}</span><span class="record-result-name"><b>{{ match.song.title }}</b><small>{{ match.song.artist }}</small></span><span aria-hidden="true">→</span></button>
+                    </li>
+                  </ul>
+                </div>
               </template>
               <div v-else class="paper-note">还没有可以翻阅的歌曲。你仍然可以选择窗外的一个时刻。</div>
               <div class="artist-roll" v-if="mode==='playlist'?playlistReport.artists.length:listenReport.artists.length">
                 <div class="section-label"><span>{{ mode==='playlist'?'收藏歌手':'年度歌手 · 按时长' }}</span><span>ARTISTS</span></div>
-                <div class="artist-row" v-for="artist in (mode==='playlist'?playlistReport.artists:listenReport.artists).slice(0,3)" :key="artist.artist"><span>{{ artist.artist }}</span><span>{{ 'count' in artist?artist.count+' 首':formatDuration(artist.seconds) }}</span></div>
+                <div class="artist-row" v-for="artist in (mode==='playlist'?playlistReport.artists:listenReport.artists).slice(0,3)" :key="artist.artist"><span>{{ artist.artist }}</span><span><template v-if="'count' in artist">{{ artist.count }} 首</template><DurationText v-else :seconds="artist.seconds" /></span></div>
               </div>
             </div>
 
@@ -533,8 +586,7 @@ onBeforeUnmount(()=>{
             <div v-else-if="chapter===5" class="report-section memory-section">
               <p class="intro-date">不是排行榜，是你的选择。</p>
               <h2>如果只能留下一天<br>中的一个时刻……</h2>
-              <p class="chapter-lede" v-if="mode!=='playlist'&&peakHours.length">你最常听歌的钟点是 {{ peakLabel }}，但你想留下的，不一定是它。</p>
-              <p class="chapter-lede" v-else>这一刻，由你决定；并不是系统猜测出的答案。</p>
+              <p class="chapter-lede" data-testid="story-memory">{{ rememberedStory.selection }}</p>
               <div class="clock-highlight memory-clock" data-testid="memory-hour">{{ hourLabel(memoryHour) }}<span>{{ periodLabel(memoryHour) }} · 我的纪念时刻</span></div>
               <label class="range-label" for="memory-range">选择纪念时刻 · 松手后换景</label>
               <input id="memory-range" v-model.number="memoryHour" data-testid="memory-range" class="time-range" type="range" min="0" max="23" step="1" :aria-valuetext="hourLabel(memoryHour)" @pointerdown="beginScrub($event,true)" @change="onMemoryHourChange" @pointerup="finishScrub($event)" @pointercancel="finishScrub($event)" @keydown="rangeKey($event,true)">
@@ -542,8 +594,8 @@ onBeforeUnmount(()=>{
               <div class="memory-form">
                 <label for="memory-song">这一刻的歌（可选）</label>
                 <input v-if="allSongs.length>200" v-model="memoryQuery" type="search" class="song-search" placeholder="搜索曲名或歌手" aria-label="筛选纪念歌曲"><select id="memory-song" v-model="memoryTrackId" data-testid="memory-song"><option value="">{{ memoryDefaultSong?'当前代表歌曲：'+memoryDefaultSong.title:'不指定歌曲 / 当前时段代表歌曲' }}</option><option v-for="song in memoryOptions" :key="song.track_id" :value="song.track_id">{{ song.title }} · {{ song.artist }}</option></select>
-                <label for="memory-note">在明信片上写一句话</label>
-                <textarea id="memory-note" :value="memoryNote" @input="onMemoryInput" @compositionend="onMemoryInput" data-testid="memory-note" rows="2" placeholder="这一年的风，刚好吹过这里。"></textarea>
+                <label for="memory-note">在明信片上写一句话（留空则采用短笺）</label>
+                <textarea id="memory-note" :value="memoryNote" @input="onMemoryInput" @compositionend="onMemoryInput" data-testid="memory-note" rows="2" :placeholder="rememberedStory.cardLine"></textarea>
                 <span class="character-count" data-testid="memory-count">{{ noteLength }} / 40</span>
               </div>
               <button type="button" class="primary-button" data-testid="generate-postcard" @click="finishMemory">留下这一刻 <span class="arrow-icon">→</span></button>
@@ -552,7 +604,7 @@ onBeforeUnmount(()=>{
             <!-- VII -->
             <div v-else class="report-section postcard-section">
               <h2>把这一刻带走。</h2>
-              <p class="chapter-lede">窗外的时间会继续，<br>你可以把这一刻，留在自己的手里。</p>
+              <p class="chapter-lede" data-testid="story-postcard">{{ rememberedStory.closing }}</p>
               <div class="postcard-preview" :aria-busy="postcardBusy">
                 <img v-if="postcardUrl" :src="postcardUrl" data-testid="postcard-image" alt="你的音乐明信片预览" />
                 <div v-else-if="postcardBusy" class="postcard-placeholder" role="status"><small>CREATING YOUR MOMENT</small><span>正在绘制明信片…</span></div>
@@ -608,7 +660,7 @@ onBeforeUnmount(()=>{
           <label for="import-file" class="upload-button">选择 CSV / JSON<input id="import-file" data-testid="import-file" type="file" accept=".csv,.json,text/csv,application/json" @change="readFile"></label>
           <span v-if="importFilename">{{ importFilename }}</span><span v-else>也可以直接粘贴文本。</span>
         </div>
-        <label for="import-text" class="range-label">粘贴数据</label><textarea id="import-text" data-testid="import-text" v-model="importRaw" @input="invalidatePreview" rows="4" placeholder="CSV 或 JSON 文本…"></textarea>
+        <label for="import-text" class="range-label">粘贴数据</label><textarea id="import-text" data-testid="import-text" v-model="importRaw" @input="editRawImport" rows="4" placeholder="CSV 或 JSON 文本…"></textarea>
         <div class="template-links"><button type="button" class="plain-link" @click="downloadTemplate('csv')">下载 CSV 模板 ↓</button><button type="button" class="plain-link" @click="downloadTemplate('json')">下载 JSON 模板 ↓</button></div>
         <div v-if="activePreview" class="import-preview" data-testid="import-preview">
           <b>{{ previewStatus||'已解析数据' }}</b><span>无效 {{ activePreview.invalidCount }} 条 · 重复 {{ activePreview.duplicateCount }} 条</span>

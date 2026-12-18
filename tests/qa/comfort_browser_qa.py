@@ -177,8 +177,11 @@ def segment(trace,name,fn):
 def native_drag(page,trace,start,end,touch=False):
     r=wait(page,'timeline-range');box=r.bounding_box();assert_(box,'range missing')
     # Native thumb centers are inset ~13.5 CSS pixels from endpoints.
-    x0=box['x']+14+(box['width']-28)*start/23.99;y=box['y']+box['height']/2
-    x1=box['x']+14+(box['width']-28)*end/23.99
+    # Respect exact range values in both historical builds (23.99)
+    # and v1.2 (23). Do not relax held-scene/material checks.
+    lo=float(r.get_attribute('min') or 0);hi=float(r.get_attribute('max') or 23.99)
+    x0=box['x']+14+(box['width']-28)*(start-lo)/(hi-lo);y=box['y']+box['height']/2
+    x1=box['x']+14+(box['width']-28)*(end-lo)/(hi-lo)
     before=read_state(page)
     if touch:
         c=page.context.new_cdp_session(page)

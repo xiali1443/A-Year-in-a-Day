@@ -147,7 +147,9 @@ def timeline(page,rec,out,label,thorough):
     set_range(page,'timeline-range',23);verify_hour(page,23)
     click(page,'next-hour');verify_hour(page,0)
     click(page,'prev-hour');verify_hour(page,23)
-    wait(page,'timeline-range').focus();wait(page,'timeline-range').press('ArrowRight');verify_hour(page,0)
+    # v1.2 bounded native slider: the endpoint never wraps. Explicit
+    # previous/next-hour buttons above still implement cyclic navigation.
+    wait(page,'timeline-range').focus();wait(page,'timeline-range').press('ArrowRight');verify_hour(page,23)
     # Actual tap buttons, not hypothetical interaction.
     click(page,'hour-7');verify_hour(page,7)
     # Ensure visible scene reacts while range is revealed. Capture viewport, not fullpage only.

@@ -31,3 +31,16 @@ python tests/qa/comfort_heading_pixels.py ../comfort-candidate
 CHROMIUM_PATH=/path/to/chromium python tests/qa/settled_theme_browser_qa.py --dist dist --output ../comfort-theme
 ```
 Actual CDP screencast JPEG frames are retained together with timing/input markers and pixel luminance; NumPy/Pillow required. Relative linear-sRGB luminance is not display cd/m² or an invented comfort score. Compare normal direct/drag/rapid/keyboard cases, actual held-pointer behavior and reduced-motion semantics; record gaps between captured frames. New contract preserves immediate data selection but holds big visuals during gesture and smoothly commits one final scene; legacy regression waits for exact settled final state. Settled theme test samples actual computed color roles during real direct fades and final screenshots, not assuming old raw input full-page changes.
+
+## v1.2.0 bounded time range, narrative, search and import ordering
+
+```sh
+npm test -- tests/qa/independent-narrative.test.ts
+npm run build
+# Exact same source/fixtures and local browser; schedule normal runs serially.
+CHROMIUM_PATH=/path/to/chromium python tests/qa/v12_browser.py --dist dist --output ../qa-v1.2
+CHROMIUM_PATH=/path/to/chromium python tests/qa/v12_browser.py --dist /path/to/frozen-v1.1.1-dist --output ../qa-v1.1.1-repro --baseline --only endpoints-desktop,endpoints-mobile,annual-320,long-metric-320
+CHROMIUM_PATH=/path/to/chromium python tests/qa/comfort_browser_qa.py --dist dist --output ../qa-v1.2-comfort
+```
+
+The endpoint test now distinguishes bounded native slider Arrow/Home/End from intentionally cyclic explicit previous/next buttons. `v12_browser.py` uses normal-motion physical mouse/touch and keys for both controls, reduced motion for semantic/geometry cases, oracle-driven date/hour/month/play counts, a 10,001-row file upload, double-ID search beyond initial native-select cap, actual PNG pixel comparisons and deterministic out-of-order native File.text reads. Results in `v12-results.json`. `--only` filters the comma-separated cases. Keep initial failures; rerun isolated and record why the result changed. Existing v1.1.1 `comfort_compare.py` improvement/reduction criterion was meant for the v1.1.0→v1.1.1 repair, not the v1.2.0 maintenance release: compare raw trace metrics and the unchanged <0.10 full-frame adjacent-luminance-delta bounds instead of requiring a new percentage improvement. No performance or medical certification is implied.
