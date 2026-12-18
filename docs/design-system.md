@@ -86,3 +86,14 @@ Preferred canvas 1080×1440, parchment base #F7F0E5 and margin 54–72px. Title/
 - Mobile interactions and safe areas; no horizontal overflow at 320px; touch targets and readable line length. Avoid stacking enough controls to create unreachable panels.
 - Review the downloaded postcard at 1080×1440, meaningful text legible, correct hour, source and optional note; export success must be proven.
 - User-selected visual style and original AI references are evidence of design decision, not user research or proof of product success. Remaining critique and actual evidence belong in the independent QA/revision docs.
+
+## 08 / Time control alternatives — actual prototype review
+
+`src/design/interaction-study.html` is a **separate exploratory prototype**, not the application entry point or live music data. Open directly from the source directory; the default is A, `?variant=dial` is B. Both use the same original sunset reference and explicitly labeled illustrative data, to compare information hierarchy, scale, and temporal controls without claiming live light or actual statistics.
+
+| Study | Actual desktop | Actual phone | Decision |
+|---|---|---|---|
+| A. Linear 24-hour timeline | `src/design/study/linear-1440.jpg` | `src/design/study/linear-390.jpg` | **Recommend**. Adjacent bar heights are directly comparable, one slider maps continuously, horizontal phone gesture is straightforward, the entire input fits above the previous/next controls. |
+| B. Circular clock dial | `src/design/study/dial-1440.jpg` | `src/design/study/dial-390.jpg` | A strong clock metaphor, but weight differences are less comparable radially and the control occupies vertical space on small phones. Avoid making the dial the primary scrub input. |
+
+Chromium tests on the exploratory prototype: A at 320, 375, 390, 430 and 1440 px, B at 320, 390 and 1440 px; layout no horizontal overflow, range-input selection and previous/next 23→0→23 wrap verified. Visual screenshot inspection: the horizontal alternative leaves the art and title unobstructed, and the dark desk supports white cover lettering; the dial is attractive but extends the page by ~190 px on the 390px phone screen, with an additional redundant central hour label. This evidence confirms the design recommendation only, not full application acceptance. Final responsive shots should contain real product data/labels, not these sample values.

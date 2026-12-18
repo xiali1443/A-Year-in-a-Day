@@ -1,0 +1,41 @@
+[
+  {
+    "w": 390,
+    "h": 844,
+    "cta_rect": {
+      "x": 115,
+      "y": 204.40625,
+      "width": 160,
+      "height": 48
+    },
+    "timeline_heading": "22:00\n夜晚 / 模拟数据时段",
+    "no_overflow": true,
+    "page_errors": []
+  },
+  {
+    "w": 320,
+    "h": 700,
+    "cta_rect": {
+      "x": 80,
+      "y": 173.546875,
+      "width": 160,
+      "height": 48
+    },
+    "timeline_heading": "22:00\n夜晚 / 模拟数据时段",
+    "no_overflow": true,
+    "page_errors": []
+  },
+  {
+    "w": 1440,
+    "h": 900,
+    "cta_rect": {
+      "x": 815.4375,
+      "y": 620.21875,
+      "width": 453.65625,
+      "height": 53
+    },
+    "timeline_heading": "22:00\n夜晚 / 模拟数据时段",
+    "no_overflow": true,
+    "page_errors": []
+  }
+]

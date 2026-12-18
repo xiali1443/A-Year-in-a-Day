@@ -1,0 +1,161 @@
+[
+  {
+    "width": 1440,
+    "checks": [
+      {
+        "chapter": 0,
+        "scrollWidth": 1440,
+        "viewport": 1440,
+        "height": 1059
+      },
+      {
+        "chapter": 1,
+        "scrollWidth": 1440,
+        "viewport": 1440,
+        "height": 982
+      },
+      {
+        "chapter": 2,
+        "scrollWidth": 1440,
+        "viewport": 1440,
+        "height": 969
+      },
+      {
+        "chapter": 3,
+        "scrollWidth": 1440,
+        "viewport": 1440,
+        "height": 991
+      },
+      {
+        "chapter": 4,
+        "scrollWidth": 1440,
+        "viewport": 1440,
+        "height": 999
+      },
+      {
+        "chapter": 5,
+        "scrollWidth": 1440,
+        "viewport": 1440,
+        "height": 1165
+      },
+      {
+        "chapter": 6,
+        "scrollWidth": 1440,
+        "viewport": 1440,
+        "height": 1102
+      }
+    ],
+    "scene_rect_during_slider": {
+      "top": 88,
+      "bottom": 852.171875,
+      "visible": 764.171875
+    },
+    "pageerrors": []
+  },
+  {
+    "width": 390,
+    "checks": [
+      {
+        "chapter": 0,
+        "scrollWidth": 390,
+        "viewport": 390,
+        "height": 1242
+      },
+      {
+        "chapter": 1,
+        "scrollWidth": 390,
+        "viewport": 390,
+        "height": 1281
+      },
+      {
+        "chapter": 2,
+        "scrollWidth": 390,
+        "viewport": 390,
+        "height": 1246
+      },
+      {
+        "chapter": 3,
+        "scrollWidth": 390,
+        "viewport": 390,
+        "height": 1034
+      },
+      {
+        "chapter": 4,
+        "scrollWidth": 390,
+        "viewport": 390,
+        "height": 1297
+      },
+      {
+        "chapter": 5,
+        "scrollWidth": 390,
+        "viewport": 390,
+        "height": 1295
+      },
+      {
+        "chapter": 6,
+        "scrollWidth": 390,
+        "viewport": 390,
+        "height": 1439
+      }
+    ],
+    "scene_rect_during_slider": {
+      "top": 65,
+      "bottom": 359,
+      "visible": 294
+    },
+    "pageerrors": []
+  },
+  {
+    "width": 320,
+    "checks": [
+      {
+        "chapter": 0,
+        "scrollWidth": 320,
+        "viewport": 320,
+        "height": 1113
+      },
+      {
+        "chapter": 1,
+        "scrollWidth": 320,
+        "viewport": 320,
+        "height": 1187
+      },
+      {
+        "chapter": 2,
+        "scrollWidth": 320,
+        "viewport": 320,
+        "height": 1148
+      },
+      {
+        "chapter": 3,
+        "scrollWidth": 320,
+        "viewport": 320,
+        "height": 978
+      },
+      {
+        "chapter": 4,
+        "scrollWidth": 320,
+        "viewport": 320,
+        "height": 1203
+      },
+      {
+        "chapter": 5,
+        "scrollWidth": 320,
+        "viewport": 320,
+        "height": 1224
+      },
+      {
+        "chapter": 6,
+        "scrollWidth": 320,
+        "viewport": 320,
+        "height": 1321
+      }
+    ],
+    "scene_rect_during_slider": {
+      "top": 62,
+      "bottom": 311,
+      "visible": 249
+    },
+    "pageerrors": []
+  }
+]

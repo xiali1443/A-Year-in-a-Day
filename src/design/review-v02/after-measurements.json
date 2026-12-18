@@ -1,0 +1,58 @@
+[
+  {
+    "w": 320,
+    "h": 700,
+    "intro_cta_above_fold": true,
+    "overlay_rect": {
+      "x": 80,
+      "y": 173.546875,
+      "width": 160,
+      "height": 48
+    },
+    "paper_cta_rect": {
+      "x": 30,
+      "y": 737.71875,
+      "width": 260,
+      "height": 53
+    },
+    "opened_chapter": "1",
+    "errors": []
+  },
+  {
+    "w": 390,
+    "h": 844,
+    "intro_cta_above_fold": true,
+    "overlay_rect": {
+      "x": 115,
+      "y": 204.40625,
+      "width": 160,
+      "height": 48
+    },
+    "paper_cta_rect": {
+      "x": 42,
+      "y": 830.46875,
+      "width": 306,
+      "height": 53
+    },
+    "opened_chapter": "1",
+    "postcard_native_size": [
+      1080,
+      1440
+    ],
+    "errors": []
+  },
+  {
+    "w": 1440,
+    "h": 900,
+    "intro_cta_above_fold": true,
+    "overlay_rect": null,
+    "paper_cta_rect": {
+      "x": 815.4375,
+      "y": 620.21875,
+      "width": 453.65625,
+      "height": 53
+    },
+    "opened_chapter": "1",
+    "errors": []
+  }
+]

@@ -8,7 +8,8 @@
       "album": "日光",
       "duration_seconds": 180,
       "release_year": 2022,
-      "genre": "Ambient"
+      "genre": "Ambient",
+      "album_id": "shared-album-ID"
     },
     {
       "track_id": "B",
@@ -16,13 +17,15 @@
       "artist": "夜行",
       "album": "日光",
       "duration_seconds": 120,
-      "release_year": 2020
+      "release_year": 2020,
+      "album_id": "shared-album-ID"
     },
     {
       "track_id": "C",
       "title": "结束以后",
       "artist": "小桥",
-      "album": "河流"
+      "album": "河流",
+      "album_id": "other-album-ID"
     },
     {
       "track_id": "A",
@@ -31,7 +34,8 @@
       "album": "日光",
       "duration_seconds": 180,
       "release_year": 2022,
-      "genre": "Ambient"
+      "genre": "Ambient",
+      "album_id": "shared-album-ID"
     },
     {
       "track_id": "",
