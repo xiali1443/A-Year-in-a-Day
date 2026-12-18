@@ -10,7 +10,7 @@ import {
 } from './data'
 import { barRatio, formatDuration, graphemes, hourLabel, limitGraphemes, normaliseHour, periodLabel, saveBlob, timeUnit, timezoneLabel } from './frontend/experience'
 import { renderPostcard } from './frontend/postcard'
-import { themeStyle } from './frontend/theme'
+import { advanceMaterialElapsed, blendMaterial, CALM_THEME_DURATION_MS, materialAt, themeStyleFor } from './frontend/theme'
 
 type Mode='demo'|'listening'|'playlist'
 const YEAR=2026
@@ -36,9 +36,76 @@ const allSongs=computed(()=>mode.value==='playlist'?playlistReport.value.tracks:
 const viewHour=ref(18), memoryHour=ref(18), memoryTrackId=ref(''), memoryNote=ref('')
 const hourIndex=computed(()=>normaliseHour(viewHour.value))
 const memoryIndex=computed(()=>normaliseHour(memoryHour.value))
-const sceneHour=computed(()=>chapter.value>=5?memoryHour.value:chapter.value===0?18:viewHour.value)
-const themeVariables=computed(()=>themeStyle(sceneHour.value))
+const selectedHour=computed(()=>chapter.value>=5?memoryHour.value:chapter.value===0?18:viewHour.value)
+const sceneHour=ref(selectedHour.value)
+const scrubbing=ref(false)
+const material=shallowRef(materialAt(sceneHour.value))
+const themeVariables=computed(()=>themeStyleFor(material.value))
 const reducedMotion=ref(typeof window!=='undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches)
+// Live data selection is separate from the full-screen visual commitment.
+// During a native pointer gesture the large surfaces hold still. Once chosen,
+// crossfade directly to that material, never accelerate through unrelated hours.
+const DIRECT_COALESCE_MS=72
+let themeFrame=0,commitTimer:ReturnType<typeof setTimeout>|undefined,activePointer:number|null=null
+let scrubMemory=false
+const visualTransitioning=ref(false)
+const visualPending=ref(false)
+function pauseVisual(){
+  if(commitTimer!==undefined){clearTimeout(commitTimer);commitTimer=undefined}
+  if(themeFrame){cancelAnimationFrame(themeFrame);themeFrame=0}
+  visualTransitioning.value=false;visualPending.value=false
+}
+function commitVisual(hour:number){
+  pauseVisual()
+  sceneHour.value=hour
+  const target=materialAt(hour)
+  if(reducedMotion.value||document.hidden){
+    material.value=target;return
+  }
+  const from=material.value
+  if(Object.keys(from.raw).every(k=>from.raw[k as keyof typeof from.raw]===target.raw[k as keyof typeof target.raw]) && from.grain===target.grain)return
+  visualTransitioning.value=true
+  let elapsed=0,last:number|undefined
+  function animate(ts:number){
+    if(last!==undefined)elapsed=advanceMaterialElapsed(elapsed,ts-last)
+    last=ts
+    const p=elapsed/CALM_THEME_DURATION_MS
+    const eased=p*p*(3-2*p)
+    material.value=p===1?target:blendMaterial(from,target,eased)
+    if(p<1)themeFrame=requestAnimationFrame(animate)
+    else{themeFrame=0;visualTransitioning.value=false}
+  }
+  themeFrame=requestAnimationFrame(animate)
+}
+function queueVisual(hour:number){
+  pauseVisual()
+  if(reducedMotion.value||document.hidden)commitVisual(hour)
+  else{visualPending.value=true;commitTimer=setTimeout(()=>commitVisual(hour),DIRECT_COALESCE_MS)}
+}
+watch(selectedHour,h=>{if(!scrubbing.value)queueVisual(h)},{flush:'sync'})
+watch(reducedMotion,value=>{
+  if(value){pauseVisual();if(!scrubbing.value)commitVisual(selectedHour.value)}
+})
+function beginScrub(event:PointerEvent,memory=false){
+  if(!event.isPrimary||event.button!==0)return
+  activePointer=event.pointerId;scrubMemory=memory
+  pauseVisual();scrubbing.value=true
+}
+function finishScrub(event?:PointerEvent){
+  if(activePointer===null)return
+  if(event&&event.pointerId!==activePointer)return
+  // Snap the native fractional slider once on release, without committing
+  // every crossed hour or accidentally replaying the change event.
+  if(scrubMemory)memoryHour.value=normaliseHour(memoryHour.value)
+  else viewHour.value=normaliseHour(viewHour.value)
+  activePointer=null;scrubbing.value=false
+  commitVisual(selectedHour.value)
+}
+function finishBlur(){finishScrub()}
+function backgrounded(){
+  if(document.hidden){finishScrub();pauseVisual();commitVisual(selectedHour.value)}
+}
+
 const audio=useSceneAudio(sceneHour)
 const soundBusy=ref(false)
 const modeLabel=computed(()=>mode.value==='demo'?'模拟数据':mode.value==='listening'?'我的播放记录':'我的收藏歌单')
@@ -75,6 +142,7 @@ function resetSelections(){
   viewHour.value=18;memoryHour.value=18;memoryTrackId.value='';memoryNote.value='';assignment.value={};selectedAssignment.value='';assignQuery.value='';memoryQuery.value='';trackIndex.value=0;clearPostcard()
 }
 function go(index:number){
+  finishScrub()
   const next=Math.min(6,Math.max(0,index))
   if(next===2 && mode.value!=='playlist' && peakHours.value.length) viewHour.value=peakHours.value[0]
   if(next===0) opened.value=false
@@ -103,6 +171,7 @@ function moveHour(delta:number,memory=false){
   else viewHour.value=normaliseHour(viewHour.value+delta)
 }
 function rangeKey(event:KeyboardEvent,memory=false){
+  finishScrub()
   const target=memory?memoryHour:viewHour
   const delta:Record<string,number>={ArrowLeft:-1,ArrowDown:-1,ArrowRight:1,ArrowUp:1,PageDown:-4,PageUp:4}
   if(event.key in delta){event.preventDefault();target.value=normaliseHour(target.value+delta[event.key])}
@@ -272,12 +341,22 @@ watch(hourIndex,()=>{selectedAssignment.value=assignment.value[hourIndex.value]|
 watch(chapter,index=>{if(index===6&&!postcardUrl.value&&!postcardBusy.value)void makePostcard()})
 let motionQuery:MediaQueryList|null=null
 function motionChanged(e:MediaQueryListEvent){reducedMotion.value=e.matches}
-onMounted(()=>{motionQuery=window.matchMedia('(prefers-reduced-motion: reduce)');motionQuery.addEventListener('change',motionChanged)})
-onBeforeUnmount(()=>{clearPostcard();motionQuery?.removeEventListener('change',motionChanged);audio.stop()})
+onMounted(()=>{
+  motionQuery=window.matchMedia('(prefers-reduced-motion: reduce)');motionQuery.addEventListener('change',motionChanged)
+  window.addEventListener('pointerup',finishScrub)
+  window.addEventListener('pointercancel',finishScrub)
+  window.addEventListener('blur',finishBlur)
+  document.addEventListener('visibilitychange',backgrounded)
+})
+onBeforeUnmount(()=>{
+  clearPostcard();pauseVisual();motionQuery?.removeEventListener('change',motionChanged);audio.stop()
+  window.removeEventListener('pointerup',finishScrub);window.removeEventListener('pointercancel',finishScrub);window.removeEventListener('blur',finishBlur)
+  document.removeEventListener('visibilitychange',backgrounded)
+})
 </script>
 
 <template>
-  <div class="experience" :class="{ 'motion-reduced':reducedMotion, 'intro':chapter===0 }" :style="{...themeVariables,'--active-hour':sceneHour}" data-testid="experience" :data-chapter="chapter">
+  <div class="experience" :class="{ 'motion-reduced':reducedMotion, 'intro':chapter===0 }" :style="{...themeVariables,'--active-hour':sceneHour}" data-testid="experience" :data-chapter="chapter" :data-selected-hour="selectedHour" :data-scrubbing="scrubbing" :data-theme-transitioning="visualTransitioning" :data-visual-pending="visualPending">
     <MaterialBackdrop variant="shell" :colors="[themeVariables['--theme-bg'],themeVariables['--theme-glow'],themeVariables['--theme-edge']]" />
     <header class="masthead">
       <a href="#" class="wordmark" @click.prevent="go(0)" aria-label="一年，听成一天，返回开场">
@@ -300,7 +379,7 @@ onBeforeUnmount(()=>{clearPostcard();motionQuery?.removeEventListener('change',m
     <main class="stage">
       <div class="scene-column">
         <div class="scene-frame" aria-label="窗外随时间变化的电影感江景">
-          <WindowScene :hour="sceneHour" :closed="chapter===0 && !opened" :reduced-motion="reducedMotion" />
+          <WindowScene :hour="sceneHour" :scrubbing="scrubbing || visualPending" :closed="chapter===0 && !opened" :reduced-motion="reducedMotion" />
           <div class="scene-veil"></div>
           <button v-if="chapter===0" class="scene-open-button" type="button" @click="start"><span>推开这扇窗</span><span aria-hidden="true">→</span></button>
           <div class="scene-caption">
@@ -308,7 +387,7 @@ onBeforeUnmount(()=>{clearPostcard();motionQuery?.removeEventListener('change',m
             <span class="scene-print">CITY BY THE RIVER<br>TIME · LIGHT · SOUND</span>
           </div>
         </div>
-        <div class="scene-bookmark"><span>FIG. {{ chapters[chapter].number }} / 07</span><span>原创场景配乐 · {{ audio.enabled.value ? (audio.playing.value?'播放中':'已暂停') : '静音' }}</span></div>
+        <div class="scene-bookmark"><span>{{ scrubbing?'正在选时 · 松手后换景':visualTransitioning?'窗景缓缓变化中':'FIG. '+chapters[chapter].number+' / 07' }}</span><span>原创场景配乐 · {{ audio.enabled.value ? (audio.playing.value?'播放中':'已暂停') : '静音' }}</span></div>
         <p v-if="audio.error.value" class="sound-error" role="status">{{ audio.error.value }}，你仍可继续浏览。</p>
       </div>
 
@@ -410,8 +489,8 @@ onBeforeUnmount(()=>{clearPostcard();motionQuery?.removeEventListener('change',m
                   </button>
                 </div>
                 <div class="timeline-ticks"><span>00</span><span>06</span><span>12</span><span>18</span><span>23</span></div>
-                <label class="range-label" for="time-range">拖动时间刻度</label>
-                <input id="time-range" v-model.number="viewHour" data-testid="timeline-range" class="time-range" type="range" min="0" max="23.99" step=".1" :aria-valuetext="hourLabel(viewHour)" @change="chooseHour(viewHour)" @pointerup="chooseHour(viewHour)" @keydown="rangeKey($event)">
+                <label class="range-label" for="time-range">拖动时间刻度 · 松手后换景</label>
+                <input id="time-range" v-model.number="viewHour" data-testid="timeline-range" class="time-range" type="range" min="0" max="23.99" step=".1" :aria-valuetext="hourLabel(viewHour)" @pointerdown="beginScrub($event)" @change="chooseHour(viewHour)" @pointerup="finishScrub($event)" @pointercancel="finishScrub($event)" @keydown="rangeKey($event)">
               </div>
               <div class="hour-controls">
                 <button type="button" data-testid="prev-hour" class="outline-button" @click="moveHour(-1)" aria-label="上一小时">← <span>上一小时</span></button>
@@ -457,8 +536,8 @@ onBeforeUnmount(()=>{clearPostcard();motionQuery?.removeEventListener('change',m
               <p class="chapter-lede" v-if="mode!=='playlist'&&peakHours.length">你最常听歌的钟点是 {{ peakLabel }}，但你想留下的，不一定是它。</p>
               <p class="chapter-lede" v-else>这一刻，由你决定；并不是系统猜测出的答案。</p>
               <div class="clock-highlight memory-clock" data-testid="memory-hour">{{ hourLabel(memoryHour) }}<span>{{ periodLabel(memoryHour) }} · 我的纪念时刻</span></div>
-              <label class="range-label" for="memory-range">选择纪念时刻</label>
-              <input id="memory-range" v-model.number="memoryHour" data-testid="memory-range" class="time-range" type="range" min="0" max="23" step="1" :aria-valuetext="hourLabel(memoryHour)" @change="onMemoryHourChange" @keydown="rangeKey($event,true)">
+              <label class="range-label" for="memory-range">选择纪念时刻 · 松手后换景</label>
+              <input id="memory-range" v-model.number="memoryHour" data-testid="memory-range" class="time-range" type="range" min="0" max="23" step="1" :aria-valuetext="hourLabel(memoryHour)" @pointerdown="beginScrub($event,true)" @change="onMemoryHourChange" @pointerup="finishScrub($event)" @pointercancel="finishScrub($event)" @keydown="rangeKey($event,true)">
               <div class="hour-controls"><button class="outline-button" type="button" data-testid="memory-prev-hour" @click="moveHour(-1,true)" aria-label="纪念时刻上一小时">←</button><span>00:00 — 23:00</span><button class="outline-button" type="button" data-testid="memory-next-hour" @click="moveHour(1,true)" aria-label="纪念时刻下一小时">→</button></div>
               <div class="memory-form">
                 <label for="memory-song">这一刻的歌（可选）</label>

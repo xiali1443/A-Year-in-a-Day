@@ -35,7 +35,7 @@ with sync_playwright() as p:
     for h in [0,6,7,10,12,15,18,20,22,23]:
         page.get_by_test_id(f'hour-{h}').click()
         page.wait_for_function("(h)=>document.querySelector('.window-scene')?.dataset.sceneHour === h.toFixed(3)", arg=h)
-        page.wait_for_timeout(180)
+        page.wait_for_function("document.querySelector('.window-scene')?.dataset.sceneTransitioning === 'false'")
         scene.screenshot(path=str(output/f'hour-{h:02d}.png'))
     page.get_by_test_id('hour-18').click()
     page.wait_for_function("document.querySelector('.window-scene')?.dataset.motionActive==='true'")

@@ -20,3 +20,14 @@ npm test -- tests/qa/independent-theme.test.ts
 CHROMIUM_PATH=/path/to/chromium python tests/qa/theme_browser_qa.py --dist dist --output ../qa-theme
 ```
 Independent numerical oracle checks four hue/light-dark anchors, 240 tenth-hour contrast samples and 2400 centi-hour base surface pairs. Actual-browser runner tests desktop, 390px and 320px, 240 fractional updates, rendered material colors/contrast, focus and dark import dialog/error/partial states, geometry, noon/dawn/dusk/night postcard downloads, wrapping and reduced motion. Optional `--only theme-desktop,theme-390,theme-320,postcard-themes,dark-data-theme` or `--only perf-desktop,perf-mobile`. The latter are synthetic requestAnimationFrame callback-rate probes, not GPU presentation FPS or physical-device certification.
+
+## v1.1.1 time-switch comfort
+```sh
+# Run same fixed browser inputs on exact old and revised dist copies, one at a time.
+CHROMIUM_PATH=/path/to/chromium python tests/qa/comfort_browser_qa.py --dist /path/to/previous-dist --output ../comfort-baseline
+CHROMIUM_PATH=/path/to/chromium python tests/qa/comfort_browser_qa.py --dist dist --output ../comfort-candidate
+python tests/qa/comfort_compare.py ../comfort-baseline ../comfort-candidate --output ../comfort-candidate/comparison.json
+python tests/qa/comfort_heading_pixels.py ../comfort-candidate
+CHROMIUM_PATH=/path/to/chromium python tests/qa/settled_theme_browser_qa.py --dist dist --output ../comfort-theme
+```
+Actual CDP screencast JPEG frames are retained together with timing/input markers and pixel luminance; NumPy/Pillow required. Relative linear-sRGB luminance is not display cd/m² or an invented comfort score. Compare normal direct/drag/rapid/keyboard cases, actual held-pointer behavior and reduced-motion semantics; record gaps between captured frames. New contract preserves immediate data selection but holds big visuals during gesture and smoothly commits one final scene; legacy regression waits for exact settled final state. Settled theme test samples actual computed color roles during real direct fades and final screenshots, not assuming old raw input full-page changes.

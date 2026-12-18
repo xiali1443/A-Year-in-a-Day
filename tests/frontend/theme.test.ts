@@ -1,5 +1,5 @@
 import {describe,it,expect} from 'vitest'
-import {contrast,getTheme,mixColor,themeStyle} from '../../src/frontend/theme'
+import {contrast,getTheme,mixColor,themeStyle,materialAt,blendMaterial,resolveTheme,advanceMaterialElapsed,CALM_THEME_DURATION_MS,CALM_THEME_FRAME_BUDGET_MS} from '../../src/frontend/theme'
 import {sceneBlend} from '../../src/scene/scene'
 
 describe('v1.1 hour-linked materials',()=>{
@@ -39,5 +39,46 @@ describe('v1.1 hour-linked materials',()=>{
       }
       for(const bg of [t.accent,t.accentHover])expect(contrast(t.onAccent,bg),`action ${h}`).toBeGreaterThanOrEqual(4.5)
     }
+  },20000)
+})
+
+describe('calm direct material transitions',()=>{
+  it('never jumps to catch up after a delayed animation frame',()=>{
+    expect(advanceMaterialElapsed(0,500)).toBe(CALM_THEME_FRAME_BUDGET_MS)
+    expect(advanceMaterialElapsed(100,16.7)).toBeCloseTo(116.7)
+    expect(advanceMaterialElapsed(200,-10)).toBe(200)
+    expect(advanceMaterialElapsed(200,NaN)).toBe(200)
+    expect(advanceMaterialElapsed(CALM_THEME_DURATION_MS-8,500)).toBe(CALM_THEME_DURATION_MS)
   })
+  it('blends direct source to target, not a parade of intermediary clock themes',()=>{
+    const from=materialAt(7),to=materialAt(22)
+    expect(resolveTheme(blendMaterial(from,to,0))).toEqual(getTheme(7))
+    expect(resolveTheme(blendMaterial(from,to,1))).toEqual(getTheme(22))
+    const halfway=resolveTheme(blendMaterial(from,to,.5))
+    expect(halfway.bg).toEqual(mixColor(getTheme(7).bg,getTheme(22).bg,.5))
+    expect(halfway.bg).not.toBe(getTheme(12).bg)
+    expect(halfway.bg).not.toBe(getTheme(18).bg)
+  })
+  it('retargets from the current visible material without a surface jump',()=>{
+    const current=blendMaterial(materialAt(22),materialAt(12),.43)
+    const retarget=blendMaterial(current,materialAt(18),0)
+    expect(resolveTheme(retarget)).toEqual(resolveTheme(current))
+  })
+  it('keeps all four directions and arbitrary direct day/night bridges readable',()=>{
+    for(const from of [0,5.5,7,12,15.5,18,20.5,22,23.9])for(const to of [7,12,18,22]){
+      const a=materialAt(from),b=materialAt(to)
+      for(let i=0;i<=100;i++){
+        const t=resolveTheme(blendMaterial(a,b,i/100))
+        for(const fg of [t.ink,t.text,t.muted,t.accent,t.error,t.accentHover])for(const bg of [t.paper,t.paperGlow,t.hover,t.thumb])
+          expect(contrast(fg,bg)).toBeGreaterThanOrEqual(4.5)
+        for(const fg of [t.shellInk,t.shellMuted,t.shellAccent])for(const bg of [t.bg,t.glow,t.edge,t.shellHover])
+          expect(contrast(fg,bg)).toBeGreaterThanOrEqual(4.5)
+        for(const fg of [t.control,t.focus,t.chartBottom,t.chartTop,t.active,t.accent2])for(const bg of [t.paper,t.paperGlow,t.hover,t.thumb])
+          expect(contrast(fg,bg)).toBeGreaterThanOrEqual(3)
+        for(const fg of [t.shellControl,t.shellFocus])for(const bg of [t.bg,t.glow,t.edge,t.shellHover])
+          expect(contrast(fg,bg)).toBeGreaterThanOrEqual(3)
+        for(const bg of [t.accent,t.accentHover])expect(contrast(t.onAccent,bg)).toBeGreaterThanOrEqual(4.5)
+      }
+    }
+  },20000)
 })

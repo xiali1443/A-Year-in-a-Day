@@ -1,0 +1,11 @@
+# Post-v1.1 time-switch comfort: independent comparative QA
+
+User reported the time switching is too glaring. Preserve the four approved authored themes, actual data and 2.5D scene. Do not assign subjective fake comfort scores or make medical/photosensitivity claims. Compare real browser pixel behavior of exact v1.1 freeze against revised candidate.
+
+## Actual input and evidence
+- Desktop 1440×960 and phone viewport 390×844, isolated local Chromium. Capture continuous real CDP screencast frames (pixel raster, not inferred CSS variables).
+- Repeat fixed native input sequences: 22→07→22 direct clicks, 22→07 horizontal slider drag then reverse 07→22, rapid competing target clicks, 23↔00, keyboard across a transition boundary; mobile native emulated touch drag both directions. Capture reduced-motion behavior separately.
+- Measure normalized linear-sRGB luminance (not calibrated display nits) per real frame for entire viewport, broad shell, report paper and scene. Report maximum adjacent-frame absolute Δ, p95 Δ, number of jumps ≥0.10 (and separate frame-gap caveat), sign reversals. Time stamps and actual input markers retained; keep original frames and sample CSV/JSON. Compare the same sequence/viewport across builds; inspect actual snapshots/contact sheets.
+- During active scrub report selected hour/data control responsiveness and actual visual hour/state; if explicitly defer large scene/theme until release, confirm visual stability while pressed and a single settled target after release. Direct click/keyboard should preserve immediate selected data, cancel/restart visual transition from current state under rapid changing targets, settle latest target. Midnight wrap must not force a bright intermediary. Reduced motion must honor immediate/no-animation behavior as intentionally specified, not be scored as failure for higher luminance jumps.
+- Under changing material polarity, sample actual CSS text foreground vs displayed surface. No low contrast or ghosted duplicate text; focus retained.
+- Final art/theme/data and selected memory PNG exact, no stale result. Re-run prior 54+ unit tests, legacy and theme QA with adapted pending/settle behavior, no content regression. Scope cloud-only, no product source edits by QA.

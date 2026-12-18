@@ -62,13 +62,45 @@ def set_range(page,id,n):
     else:loc.evaluate("(el,n)=>{el.value=String(n);el.dispatchEvent(new Event('input',{bubbles:true}));el.dispatchEvent(new Event('change',{bubbles:true}));}",n)
     expect(loc).to_have_value(str(n));return loc
 
+def wait_visual_settled(page):
+    root=page.get_by_test_id('experience')
+    if root.get_attribute('data-visual-pending') is not None:
+        expect(root).to_have_attribute('data-visual-pending','false',timeout=4000)
+        expect(root).to_have_attribute('data-theme-transitioning','false',timeout=4000)
+        scene=page.locator('.window-scene')
+        if scene.get_attribute('data-scene-transitioning') is not None:
+            # New bounded fades intentionally suspend offscreen scene rendering
+            # (IntersectionObserver). A full-page evidence screenshot must
+            # still depict the exact target, so prove real resume first; do not
+            # loosen the 4s gate for a scene that is already visible.
+            geom=lambda:scene.evaluate("(e)=>{const r=e.getBoundingClientRect();return {x:r.x,y:r.y,right:r.right,bottom:r.bottom,viewport:[innerWidth,innerHeight],scrollY,visibleArea:Math.max(0,Math.min(r.right,innerWidth)-Math.max(r.x,0))*Math.max(0,Math.min(r.bottom,innerHeight)-Math.max(r.y,0))}}")
+            before=geom()
+            if scene.get_attribute('data-scene-transitioning')=='true' and before['visibleArea']==0:
+                target=scene.get_attribute('data-scene-hour')
+                canvas=page.locator('.scene-canvas')
+                before_hash=hashlib.sha256(canvas.evaluate('(c)=>c.toDataURL()').encode()).hexdigest()[:20]
+                scene.scroll_into_view_if_needed()
+                expect(scene).to_have_attribute('data-scene-transitioning','false',timeout=4000)
+                after=geom()
+                assert_(after['visibleArea']>0,'offscreen scene never returned into view')
+                expect(scene).to_have_attribute('data-scene-hour',target)
+                after_hash=hashlib.sha256(canvas.evaluate('(c)=>c.toDataURL()').encode()).hexdigest()[:20]
+                event={'before':before,'after':after,'targetHour':target,'beforeCanvasSHA':before_hash,'settledCanvasSHA':after_hash,'settled':True}
+                page.evaluate("(e)=>{(window.__qaOffscreenPauses??=[]).push(e);window.scrollTo({top:e.before.scrollY,behavior:'instant'})}",event)
+            else:
+                expect(scene).to_have_attribute('data-scene-transitioning','false',timeout=4000)
+
 def verify_hour(page,n,id='current-hour'):
+    # Data readout updates immediately. Since v1.1.1 the large scene/material
+    # deliberately commits after gesture release and one contrast-safe fade.
     expect(wait(page,id)).to_contain_text(f"{n:02}:00")
-    assert_(page.locator('.scene-clock').inner_text().strip()==f"{n:02}:00","scene clock stale")
+    wait_visual_settled(page)
+    expect(page.locator('.scene-clock')).to_have_text(f"{n:02}:00",timeout=4000)
 
 def snap(page,out,label,full=True):
     # Wait for actual images/fades; not replacement with placeholders.
     page.wait_for_timeout(500)
+    wait_visual_settled(page)
     path=out/f"{label}.png";page.screenshot(path=str(path),full_page=full)
     return str(path)
 
@@ -377,6 +409,8 @@ def run(browser,base,out,label,viewport,fn,audio=False,reduced=False):
         try:rec["shots"].append(snap(p,out,label+'-failed'))
         except Exception:pass
     finally:
+        try:rec["offscreenPauses"]=p.evaluate("window.__qaOffscreenPauses||[]")
+        except Exception:pass
         try:rec["lastText"]=p.locator('body').inner_text()[:2000]
         except Exception:pass
         ctx.close()

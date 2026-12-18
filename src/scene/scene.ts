@@ -63,29 +63,62 @@ export function coverRect(width:number,height:number,sourceWidth=ART_WIDTH,sourc
   const w=sourceWidth*scale,h=sourceHeight*scale;
   return { x:(width-w)/2, y:(height-h)/2, width:w, height:h, scale };
 }
-/**
- * Draw decoded assets only; returns false when images are not yet ready.
- * This lets the scene component manage rapid pointer input without asynchronous
- * stale draws, and avoids each animation frame allocating or decoding anything.
+/** A flat, normalized color mixture of the registered artwork and midnight tint.
+ * Keeping coefficients (not a synthetic intermediate hour) is important: a direct
+ * dawn → night transition must never pass through bright midday or sunset art.
  */
-export function drawSceneFrameSync(ctx:CanvasRenderingContext2D,x:number,y:number,width:number,height:number,hour:number):boolean {
-  const b=sceneBlend(hour);
-  const a=loaded.get(b.from),z=loaded.get(b.to);
-  if(!a||(!z&&b.amount>0)) return false;
+export interface SceneComposition { dawn:number; noon:number; sunset:number; night:number; tint:number }
+const sceneKeys:readonly SceneKey[]=['dawn','noon','sunset','night'];
+export const SCENE_FADE_MS=800;
+export const SCENE_FADE_STEP_MS=34;
+/** Pause and slow-paint safe: progress follows rendered frames, not lost time. */
+export function advanceSceneFade(elapsed:number,deltaMs:number):number {
+  return Math.min(SCENE_FADE_MS,elapsed+Math.min(SCENE_FADE_STEP_MS,Math.max(0,deltaMs)));
+}
+export function sceneComposition(hour:number):SceneComposition {
+  const b=sceneBlend(hour),tint=b.midnight*.065;
+  const mix:SceneComposition={dawn:0,noon:0,sunset:0,night:0,tint};
+  mix[b.from]+=(1-b.amount)*(1-tint);
+  mix[b.to]+=b.amount*(1-tint);
+  return mix;
+}
+export function blendSceneCompositions(from:SceneComposition,to:SceneComposition,progress:number):SceneComposition {
+  const t=smooth(progress);
+  return {
+    dawn:from.dawn+(to.dawn-from.dawn)*t,
+    noon:from.noon+(to.noon-from.noon)*t,
+    sunset:from.sunset+(to.sunset-from.sunset)*t,
+    night:from.night+(to.night-from.night)*t,
+    tint:from.tint+(to.tint-from.tint)*t,
+  };
+}
+export function sameSceneComposition(a:SceneComposition,b:SceneComposition):boolean {
+  return sceneKeys.every(k=>Math.abs(a[k]-b[k])<1e-8)&&Math.abs(a.tint-b.tint)<1e-8;
+}
+/** Composite the normalized weights using successive opaque-source-over draws.
+ * No new image/canvas allocations within a fade, even after a rapid retarget.
+ * Coefficients survive viewport resize without stretching a cached raster.
+ */
+export function drawSceneCompositionSync(ctx:CanvasRenderingContext2D,x:number,y:number,width:number,height:number,mix:SceneComposition):boolean {
+  if(sceneKeys.some(key=>mix[key]>0&&!loaded.has(key)))return false;
   const rect=coverRect(width,height);
-  ctx.save();
-  ctx.beginPath();ctx.rect(x,y,width,height);ctx.clip();
-  ctx.globalAlpha=1;
-  ctx.drawImage(a,x+rect.x,y+rect.y,rect.width,rect.height);
-  if(z&&b.from!==b.to&&b.amount>0) {
-    ctx.globalAlpha=b.amount;
-    ctx.drawImage(z,x+rect.x,y+rect.y,rect.width,rect.height);
+  ctx.save();ctx.beginPath();ctx.rect(x,y,width,height);ctx.clip();
+  let total=0;
+  for(const key of sceneKeys){
+    const weight=mix[key];if(weight<=0)continue;
+    total+=weight;
+    ctx.globalAlpha=weight/total;
+    ctx.drawImage(loaded.get(key)!,x+rect.x,y+rect.y,rect.width,rect.height);
   }
-  if(b.midnight>0) {
-    ctx.globalAlpha=b.midnight*.065;
+  if(mix.tint>0){
+    ctx.globalAlpha=mix.tint/(total+mix.tint);
     ctx.fillStyle='#090f26';ctx.fillRect(x,y,width,height);
   }
   ctx.restore();return true;
+}
+/** Draw decoded assets only; returns false when images are not yet ready. */
+export function drawSceneFrameSync(ctx:CanvasRenderingContext2D,x:number,y:number,width:number,height:number,hour:number):boolean {
+  return drawSceneCompositionSync(ctx,x,y,width,height,sceneComposition(hour));
 }
 /** Same composition and time interpolation used on the viewport. Not a DOM screenshot. */
 export async function drawSceneFrame(ctx:CanvasRenderingContext2D,x:number,y:number,width:number,height:number,hour:number):Promise<void> {

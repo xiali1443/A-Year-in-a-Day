@@ -3,7 +3,7 @@
  */
 import { sceneBlend, type SceneKey } from '../scene/scene'
 
-type Palette = {
+export type Palette = {
   bg:string;glow:string;edge:string;paper:string;paperGlow:string;ink:string;muted:string;text:string;
   accent:string;accent2:string;line:string;border:string;strongLine:string;barBottom:string;barTop:string;
   active:string;hover:string;thumb:string;shadow:string;frameBorder:string;frameShadow:string
@@ -51,11 +51,36 @@ function legible(color:string,surfaces:readonly string[],extreme?:string,ratio=4
   // .01 margin prevents hex rounding from falling below WCAG AA.
   return toneTowards(color,target,c=>minContrast(c,surfaces)>=ratio)
 }
-export function getTheme(hour:number){
-  const {from,to,amount}=sceneBlend(hour)
-  const raw=Object.fromEntries(Object.keys(PALETTES[from]).map(k=>{
-    const key=k as keyof Palette;return [key,mixColor(PALETTES[from][key],PALETTES[to][key],amount)]
+/** Advance only by a bounded frame budget. A delayed browser frame must not
+ * catch up by suddenly illuminating the entire viewport. Slower rendering
+ * intentionally lengthens the fade while the selected data/hour remains live. */
+export const CALM_THEME_DURATION_MS=800
+export const CALM_THEME_FRAME_BUDGET_MS=24
+export function advanceMaterialElapsed(elapsed:number,delta:number):number{
+  return Math.min(CALM_THEME_DURATION_MS,Math.max(0,elapsed)+Math.min(CALM_THEME_FRAME_BUDGET_MS,Math.max(0,Number.isFinite(delta)?delta:0)))
+}
+export interface MaterialSeed { raw:Palette; grain:number }
+function blendPalettes(a:Palette,b:Palette,amount:number):Palette{
+  return Object.fromEntries(Object.keys(a).map(k=>{
+    const key=k as keyof Palette;return [key,mixColor(a[key],b[key],amount)]
   })) as Palette
+}
+export function materialAt(hour:number):MaterialSeed{
+  const {from,to,amount}=sceneBlend(hour)
+  return {
+    raw:blendPalettes(PALETTES[from],PALETTES[to],amount),
+    grain:.22-.11*((from==='night'?1:0)*(1-amount)+(to==='night'?1:0)*amount)
+  }
+}
+/** Blend directly between displayed material and selected target, without
+ * stepping through intermediate clock phases (e.g. dawn → night via noon). */
+export function blendMaterial(a:MaterialSeed,b:MaterialSeed,amount:number):MaterialSeed{
+  const t=Math.max(0,Math.min(1,amount))
+  return {raw:blendPalettes(a.raw,b.raw,t),grain:a.grain+(b.grain-a.grain)*t}
+}
+export function getTheme(hour:number){return resolveTheme(materialAt(hour))}
+export function resolveTheme(seed:MaterialSeed){
+  const {raw,grain}=seed
   const shell=surfaceFamily(raw.bg,[raw.glow,raw.edge,mixColor(raw.bg,luminance(raw.bg)>=Math.sqrt(.0525)-.05?BLACK:WHITE,.04)])
   const material=surfaceFamily(raw.paper,[raw.paperGlow,raw.hover,raw.thumb])
   const [bg,glow,edge,shellHover]=shell.colors
@@ -79,11 +104,12 @@ export function getTheme(hour:number){
     shellAccent:shellFg(raw.accent),shellControl:shellFg(raw.strongLine,3),
     shellHover,
     focus:fg(raw.accent,3),shellFocus:shellFg(raw.accent,3),
-    grain: .22-.11*((from==='night'?1:0)*(1-amount)+(to==='night'?1:0)*amount),
+    grain,
   }
 }
-export function themeStyle(hour:number):Record<string,string>{
-  const t=getTheme(hour)
+export function themeStyle(hour:number):Record<string,string>{return themeStyleFor(materialAt(hour))}
+export function themeStyleFor(seed:MaterialSeed):Record<string,string>{
+  const t=resolveTheme(seed)
   return {
     '--theme-bg':t.bg,'--theme-glow':t.glow,'--theme-edge':t.edge,
     '--theme-paper-glow':t.paperGlow,'--theme-hover':t.hover,'--theme-thumb':t.thumb,

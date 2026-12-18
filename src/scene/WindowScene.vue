@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
-import { coverRect, drawSceneFrameSync, dominantScene, getSceneImage, normalizeHour, preloadScenes } from './scene';
+import { advanceSceneFade, blendSceneCompositions, coverRect, drawSceneCompositionSync, dominantScene, getSceneImage, normalizeHour, preloadScenes, sameSceneComposition, sceneComposition, SCENE_FADE_MS, type SceneComposition } from './scene';
 
-const props=withDefaults(defineProps<{hour:number;closed?:boolean;reducedMotion?:boolean}>(),{closed:false,reducedMotion:false});
+const props=withDefaults(defineProps<{hour:number;closed?:boolean;reducedMotion?:boolean;scrubbing?:boolean}>(),{closed:false,reducedMotion:false,scrubbing:false});
 const host=ref<HTMLElement|null>(null);
 const curtainStyle=ref<Record<string,string>>({});
 const base=ref<HTMLCanvasElement|null>(null);
@@ -11,6 +11,7 @@ const ready=ref(false);
 const failed=ref(false);
 const systemReduced=ref(false);
 const active=ref(false);
+const transitioning=ref(false);
 const isVisible=ref(true);
 const pageVisible=ref(true);
 const motionOff=computed(()=>props.reducedMotion||systemReduced.value);
@@ -20,14 +21,21 @@ const shownHour=computed(()=>normalizeHour(props.hour));
 const artKey=computed(()=>dominantScene(props.hour));
 const sceneName=computed(()=>({dawn:'清晨薄雾',noon:'午后晴光',sunset:'江边落日',night:'深夜灯火'})[artKey.value]);
 let width=0,height=0,dpr=1;
-let frame=0,last=0,redraw=0,dead=false;
+let frame=0,last=0,dead=false;
+// The last actually rendered mixture, never an interpolated hour. Scrubbing
+// freezes this value, and rapid targets begin here rather than at old anchors.
+let displayed=sceneComposition(props.hour);
+let target=displayed;
+let fade:{from:SceneComposition;to:SceneComposition;elapsed:number;lastStep:number|null}|null=null;
 let sizeObserver:ResizeObserver|undefined,intersectionObserver:IntersectionObserver|undefined,mq:MediaQueryList|undefined;
 function updateSystem(){systemReduced.value=Boolean(mq?.matches);}
 function updateVisibility(){pageVisible.value=!document.hidden;}
-function stopAnimation(){
+function clearEffects(){effects.value?.getContext('2d')?.clearRect(0,0,width,height);}
+function stopAnimation(preserveEffects=false){
   if(frame)cancelAnimationFrame(frame);
   frame=0;active.value=false;last=0;
-  const ctx=effects.value?.getContext('2d');ctx?.clearRect(0,0,width,height);
+  if(fade)fade.lastStep=null; // preserve rendered elapsed time across pause/resume
+  if(!preserveEffects)clearEffects();
 }
 function resize(){
   const b=host.value?.getBoundingClientRect();if(!b||!base.value||!effects.value)return;
@@ -55,11 +63,22 @@ function resize(){
 function renderBase(){
   if(dead||!base.value||width<=0||height<=0)return;
   const ctx=base.value.getContext('2d');
-  if(ctx)ready.value=drawSceneFrameSync(ctx,0,0,width,height,props.hour);
+  if(ctx)ready.value=drawSceneCompositionSync(ctx,0,0,width,height,displayed);
 }
-function scheduleRender(){
-  if(redraw)cancelAnimationFrame(redraw);
-  redraw=requestAnimationFrame(()=>{redraw=0;renderBase();});
+function settleTarget(){
+  fade=null;transitioning.value=false;displayed=target;renderBase();
+}
+function setTarget(){
+  fallbackBroken.value=false;
+  const next=sceneComposition(props.hour);
+  if(sameSceneComposition(next,target))return;
+  target=next;
+  if(!ready.value||motionOff.value||props.closed||sameSceneComposition(displayed,target)){
+    settleTarget();
+  }else{
+    fade={from:displayed,to:target,elapsed:0,lastStep:null};transitioning.value=true;
+  }
+  updateAnimation();
 }
 const toPoint=(rect:ReturnType<typeof coverRect>,p:[number,number]):[number,number]=>[rect.x+p[0]*rect.width,rect.y+p[1]*rect.height];
 /**
@@ -112,12 +131,26 @@ function curtainLight(ctx:CanvasRenderingContext2D,rect:ReturnType<typeof coverR
   ctx.save();ctx.beginPath();pts.forEach(([x,y],i)=>i?ctx.lineTo(x,y):ctx.moveTo(x,y));ctx.closePath();
   ctx.fillStyle=grad;ctx.fill();ctx.restore();
 }
+function canAnimate(){
+  return !dead&&!motionOff.value&&isVisible.value&&pageVisible.value&&ready.value&&!props.closed&&!props.scrubbing;
+}
 function tick(ts:number){
-  if(dead||motionOff.value||!isVisible.value||!pageVisible.value||!ready.value||props.closed){
-    stopAnimation();return;
-  }
+  if(!canAnimate()){stopAnimation(props.scrubbing&&!motionOff.value&&!props.closed);return;}
   frame=requestAnimationFrame(tick);
   if(ts-last<32)return;last=ts;
+  if(fade){
+    // Blend two image mixtures directly. No traversal of intervening hours,
+    // independent animation loop, or live water/curtain shimmer during a fade.
+    if(fade.lastStep===null){fade.lastStep=ts;clearEffects();}
+    active.value=false;
+    // Limit advance per rendered frame, so a long paint stall cannot cause
+    // an abrupt full-scene brightness jump. Nominal time may extend.
+    fade.elapsed=advanceSceneFade(fade.elapsed,ts-fade.lastStep);
+    fade.lastStep=ts;
+    displayed=blendSceneCompositions(fade.from,fade.to,fade.elapsed/SCENE_FADE_MS);
+    if(fade.elapsed===SCENE_FADE_MS)settleTarget();else renderBase();
+    return;
+  }
   const ctx=effects.value?.getContext('2d');if(!ctx)return;
   ctx.clearRect(0,0,width,height);
   if(width<=0||height<=0||!base.value)return;
@@ -126,11 +159,15 @@ function tick(ts:number){
   active.value=true;
 }
 function updateAnimation(){
-  if(dead||motionOff.value||!isVisible.value||!pageVisible.value||!ready.value||props.closed){stopAnimation();return;}
+  if((motionOff.value||props.closed)&&fade)settleTarget();
+  if(!canAnimate()){
+    stopAnimation(props.scrubbing&&!motionOff.value&&!props.closed&&pageVisible.value&&isVisible.value);
+    return;
+  }
   if(!frame)frame=requestAnimationFrame(tick);
 }
-watch(()=>props.hour,()=>{fallbackBroken.value=false;scheduleRender();});
-watch([motionOff,isVisible,pageVisible,ready,()=>props.closed],updateAnimation);
+watch(()=>props.hour,setTarget);
+watch([motionOff,isVisible,pageVisible,ready,()=>props.closed,()=>props.scrubbing],updateAnimation);
 onMounted(async()=>{
   mq=window.matchMedia('(prefers-reduced-motion: reduce)');updateSystem();
   mq.addEventListener?.('change',updateSystem);
@@ -146,7 +183,7 @@ onMounted(async()=>{
   catch{if(!dead){failed.value=true;renderBase();updateAnimation();}}
 });
 onBeforeUnmount(()=>{
-  dead=true;stopAnimation();if(redraw)cancelAnimationFrame(redraw);
+  dead=true;stopAnimation();
   mq?.removeEventListener?.('change',updateSystem);document.removeEventListener('visibilitychange',updateVisibility);
   window.removeEventListener('resize',resize);sizeObserver?.disconnect();intersectionObserver?.disconnect();
 });
@@ -157,6 +194,7 @@ onBeforeUnmount(()=>{
        role="img" :aria-label="`同一扇窗的${sceneName}`"
        :data-scene-ready="ready" :data-scene-hour="shownHour.toFixed(3)"
        :data-scene-dominant="artKey" :data-motion-active="active"
+       :data-scene-transitioning="transitioning"
        :data-scene-fallback="failed" :class="{ 'is-closed': closed, 'reduce-motion': motionOff }">
     <img class="scene-fallback" :src="fallback" alt="" draggable="false" decoding="async" @error="fallbackBroken=true" />
     <canvas ref="base" class="scene-canvas" :class="{visible:ready}" aria-hidden="true"></canvas>
